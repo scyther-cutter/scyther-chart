@@ -1,0 +1,22 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-uploads-7d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "uploads/" },
+      "Expiration": { "Days": 7 }
+    },
+    {
+      "ID": "expire-outputs-7d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "outputs/" },
+      "Expiration": { "Days": 7 }
+    },
+    {
+      "ID": "abort-incomplete-multipart-1d",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}
