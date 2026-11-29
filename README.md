@@ -37,8 +37,8 @@ e carregada no boot (ADR 0005):
   - `scyther-worker.process` recebe `cmd.video.process`.
   - `scyther-api.inbox` recebe `evt.video.*`.
   - `scyther-notifier.inbox` recebe `evt.video.completed` e `evt.video.failed`.
-- Cada fila principal tem três filas de espera: `<fila>.retry.5s`, `<fila>.retry.30s` e
-  `<fila>.retry.2m`. Para agendar a próxima tentativa, o consumidor publica a mensagem na
+- Cada fila principal tem duas filas de espera: `<fila>.retry.5s` (depois da 1ª tentativa) e
+  `<fila>.retry.30s` (depois da 2ª). São no máximo 3 tentativas. Para agendar a próxima tentativa, o consumidor publica a mensagem na
   **exchange padrão** (`""`), com a routing key da fila de espera. Quando o TTL vence, a
   mensagem volta para a fila principal.
 - Cada fila principal tem uma `<fila>.dlq`. A mensagem cai nela quando é rejeitada sem requeue
