@@ -78,20 +78,6 @@
       }
     },
     {
-      "name": "scyther-worker.process.retry.2m",
-      "vhost": "/",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish",
-        "x-message-ttl": 120000,
-        "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-worker.process"
-      }
-    },
-    {
       "name": "scyther-worker.process.dlq",
       "vhost": "/",
       "durable": true,
@@ -143,20 +129,6 @@
       }
     },
     {
-      "name": "scyther-api.inbox.retry.2m",
-      "vhost": "/",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish",
-        "x-message-ttl": 120000,
-        "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-api.inbox"
-      }
-    },
-    {
       "name": "scyther-api.inbox.dlq",
       "vhost": "/",
       "durable": true,
@@ -203,20 +175,6 @@
         "x-dead-letter-strategy": "at-least-once",
         "x-overflow": "reject-publish",
         "x-message-ttl": 30000,
-        "x-dead-letter-exchange": "",
-        "x-dead-letter-routing-key": "scyther-notifier.inbox"
-      }
-    },
-    {
-      "name": "scyther-notifier.inbox.retry.2m",
-      "vhost": "/",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish",
-        "x-message-ttl": 120000,
         "x-dead-letter-exchange": "",
         "x-dead-letter-routing-key": "scyther-notifier.inbox"
       }
