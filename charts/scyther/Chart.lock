@@ -1,0 +1,18 @@
+dependencies:
+- name: prometheus
+  repository: https://prometheus-community.github.io/helm-charts
+  version: 31.2.0
+- name: loki
+  repository: https://grafana.github.io/helm-charts
+  version: 7.7.0
+- name: tempo
+  repository: https://grafana.github.io/helm-charts
+  version: 1.24.4
+- name: grafana
+  repository: https://grafana.github.io/helm-charts
+  version: 10.5.15
+- name: alloy
+  repository: https://grafana.github.io/helm-charts
+  version: 1.16.1
+digest: sha256:6d54e91c2dd8aa9b9d2a580a29f74c525163d55e098cca5e3404399f7d7600df
+generated: "2026-12-12T13:15:45.52609248-03:00"

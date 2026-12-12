@@ -1,0 +1,25 @@
+# EKS no AWS Academy. Os valores marcados com <...> vêm das saídas do Terraform (scyther-infra).
+
+global:
+  imageRegistry: <conta>.dkr.ecr.us-east-1.amazonaws.com
+  # Tag do commit publicada pelo CI de cada serviço; o pipeline de deploy sobrescreve com --set.
+  imageTag: latest
+  webBaseUrl: https://<host-do-ingress>
+
+secrets:
+  # Secret criado fora do chart com DATABASE_URL (RDS), AMQP_URL, REDIS_URL e JWT_SECRET.
+  # AMQP_URL com o FQDN (scyther-rabbitmq.<namespace>.svc), porque o KEDA lê de outro namespace.
+  existingSecret: scyther-secrets
+
+s3:
+  bucket: <bucket-do-terraform>
+  region: us-east-1
+
+ingress:
+  className: <classe-do-controlador>
+  annotations: {}
+
+worker:
+  autoscaling:
+    # Teto que cabe no node group do Academy (requests de 1 vCPU por réplica).
+    maxReplicas: 6

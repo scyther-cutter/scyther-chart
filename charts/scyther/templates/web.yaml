@@ -1,0 +1,65 @@
+{{- if .Values.web.enabled }}
+{{- $web := .Values.web }}
+{{- $ctx := dict "root" . "component" "web" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $web.replicas }}
+  selector:
+    matchLabels:
+      {{- include "scyther.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "scyther.labels" $ctx | nindent 8 }}
+    spec:
+      securityContext:
+        {{- include "scyther.podSecurity" $web.runAsUser | nindent 8 }}
+      containers:
+        - name: web
+          image: {{ include "scyther.image" (dict "root" . "image" $web.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          securityContext:
+            {{- include "scyther.containerSecurity" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $web.port }}
+          {{- with $web.env }}
+          env:
+            {{- include "scyther.extraEnv" . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+          resources:
+            {{- toYaml $web.resources | nindent 12 }}
+          # nginx sem root ainda escreve cache e pid: só esses diretórios ficam graváveis.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "scyther.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $web.port }}
+      targetPort: http
+{{- end }}
