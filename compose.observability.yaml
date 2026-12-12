@@ -1,0 +1,55 @@
+# Observabilidade local: a mesma stack do chart (Alloy, Prometheus, Loki, Tempo, Grafana) e o
+# mesmo dashboard. Entra pelo compose.full.yaml.
+
+services:
+  alloy:
+    image: grafana/alloy:v1.22.1
+    command: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/var/lib/alloy, /etc/alloy/config.alloy]
+    volumes:
+      - ./local/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "${ALLOY_UI_PORT:-12345}:12345"
+    depends_on: [tempo, loki]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=3d, --web.enable-lifecycle]
+    volumes:
+      - ./local/observability/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+
+  loki:
+    image: grafana/loki:3.6.11
+    command: [-config.file=/etc/loki/loki.yaml]
+    volumes:
+      - ./local/observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: [-config.file=/etc/tempo/tempo.yaml]
+    user: "0"
+    volumes:
+      - ./local/observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-scyther}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/scyther-operacao.json
+    volumes:
+      - ./local/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./charts/scyther/files/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on: [prometheus, loki, tempo]
+
+volumes:
+  prometheus-data:
+  loki-data:
+  tempo-data:
