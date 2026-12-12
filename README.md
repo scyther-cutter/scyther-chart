@@ -1,16 +1,29 @@
 # scyther-chart
 
-Chart Helm umbrella do Scyther (serviços, RabbitMQ, Redis e observabilidade) e o ambiente local em
-`docker compose`. O chart entra no passo 4 do design. Por enquanto, este repositório tem só o
-ambiente local.
+Chart Helm umbrella do Scyther (serviços, RabbitMQ, Redis e observabilidade), o ambiente local em
+`docker compose` e o teste de pico com k6.
+
+| O quê | Onde |
+|---|---|
+| Infra local (Postgres, Redis, RabbitMQ, S3, Mailpit) | `compose.yaml`, incluído pelo compose de cada serviço |
+| Tudo local: infra + serviços + observabilidade | `compose.full.yaml` |
+| Chart Helm | `charts/scyther` |
+| Teste de pico | `load/peak.js` |
 
 Design, ADRs e contratos: [`scyther-cutter/scyther-docs`](https://github.com/scyther-cutter/scyther-docs).
 
 ## Ambiente local
 
 ```sh
-docker compose up -d
+docker compose up -d                                   # só a infraestrutura
+docker compose -f compose.full.yaml up -d --build      # + worker, notification e observabilidade
+docker compose -f compose.full.yaml --profile api --profile web up -d --build   # + API e front
+docker compose -f compose.full.yaml up -d --scale worker=3
 ```
+
+O `compose.full.yaml` constrói os serviços dos repositórios irmãos (`../scyther-worker`,
+`../scyther-notification`, `../scyther-api`, `../scyther-web`). A API e o front ficam em perfis
+até as imagens deles estarem prontas.
 
 | Serviço | Endereço | Credenciais |
 |---|---|---|
@@ -22,6 +35,8 @@ docker compose up -d
 | S3 (RustFS, console) | http://localhost:9001 | `scyther` / `scyther-secret` |
 | Mailpit (SMTP) | `localhost:1025` | — |
 | Mailpit (caixa de entrada) | http://localhost:8025 | — |
+| Grafana (só no `compose.full.yaml`) | http://localhost:3001, dashboard "Scyther — Operação" | `admin` / `scyther` |
+| Prometheus (só no `compose.full.yaml`) | http://localhost:9090 | — |
 
 As portas e credenciais (só para uso local; na nuvem os segredos vêm de Kubernetes Secrets) podem
 ser trocadas copiando `.env.example` para `.env`. Para apagar os
@@ -62,3 +77,130 @@ O RustFS só aceita path-style. Os clientes precisam de `forcePathStyle: true` (
 As URLs pré-assinadas que vão para o navegador precisam ser assinadas com o endpoint público
 (`http://localhost:9000`), e não com o nome interno do compose (`http://s3:9000`). A assinatura
 inclui o host, e o navegador não resolve `s3`.
+
+## Observabilidade
+
+A mesma stack nos dois ambientes (Alloy, Prometheus, Loki, Tempo, Grafana) e o mesmo dashboard,
+[`charts/scyther/files/dashboards/scyther-operations.json`](charts/scyther/files/dashboards/scyther-operations.json).
+
+- **Métricas:** o Prometheus raspa `/metrics` do worker, do notification e da API, e o plugin
+  `rabbitmq_prometheus` com métricas por fila (`prometheus.return_per_object_metrics`).
+- **Trace:** os serviços mandam OTLP/HTTP para o Alloy (`http://alloy:4318`), que entrega ao Tempo.
+  O `traceparent` atravessa o RabbitMQ, então API → worker → notification é um trace só.
+- **Logs:** o Alloy lê os logs dos contêineres (Docker no compose, API do Kubernetes no cluster) com
+  o label `service`. No Grafana, o `traceId` de uma linha de log abre o trace no Tempo.
+- **Alertas** ([`local/observability/prometheus/alerts.yml`](local/observability/prometheus/alerts.yml)):
+  mensagem em DLQ, taxa de falha acima de 20%, fila com mensagens e nenhum vídeo em processamento,
+  outbox parada e e-mail que esgotou as tentativas. Cada alerta tem `runbook_url` para o runbook no
+  `scyther-docs`; limiares e justificativas em `docs/observability/slos.md`.
+
+A API precisa expor duas métricas que o dashboard e os alertas já usam:
+`scyther_api_videos_queued_total` (vídeos aceitos em `complete` e reprocessamento, painel
+"Solicitados") e `scyther_api_outbox_oldest_pending_seconds` (idade da linha mais antiga sem
+`published_at`, alerta de outbox).
+
+Para reenviar uma DLQ depois de corrigir a causa: `scripts/requeue-dlq.py <fila>.dlq` (ver o
+runbook de DLQ antes: a cópia de um vídeo que esgotou as tentativas não deve ser reenviada).
+
+## Teste de pico (k6)
+
+[`load/peak.js`](load/peak.js) dispara N pedidos e prova "zero perda": uma fila temporária ligada a
+`evt.video.completed` e `evt.video.failed` recebe uma cópia de cada evento final, e o teste só passa
+quando ela chega ao número de pedidos aceitos.
+
+```sh
+docker compose -f compose.full.yaml up -d --build
+VIDEOS=200 RATE=20 docker compose -f compose.full.yaml --profile carga run --rm carga
+```
+
+- `MODE=broker` (padrão): publica `cmd.video.process` direto no RabbitMQ, todos apontando para o
+  vídeo de [`load/sample.mp4`](load/sample.mp4) no S3. Exercita worker, KEDA e notification sem a API.
+- `MODE=api`: o fluxo do usuário (cadastro, login, `POST /videos`, PUT das partes, `complete`).
+- Para ver o KEDA escalar, o vídeo precisa demorar alguns segundos: troque `load/sample.mp4` por um
+  de 1 a 2 minutos (ex. `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -t 120 -pix_fmt yuv420p load/sample.mp4`).
+
+Contra um cluster, rode o k6 com `RABBITMQ_URL` apontando para um port-forward do painel do
+RabbitMQ (`kubectl port-forward svc/scyther-rabbitmq 15672`).
+
+## Chart Helm
+
+```
+charts/scyther/
+  values.yaml          padrão (EKS do Academy)
+  values-aws.yaml      referência dos values que o scyther-infra gera
+  values-kind.yaml     cluster local com kind
+  files/rabbitmq/      topologia gerada de local/rabbitmq/definitions.json (make sync)
+  files/dashboards/    dashboards do Grafana
+  templates/           api (+ job de migration), worker (+ KEDA), notification, web, ingress,
+                       rabbitmq, redis, postgres (só local), mailpit, secret, dashboards
+```
+
+| Componente | Como roda |
+|---|---|
+| API | Deployment + HPA (mín. 2). Job de migration como hook (`post-install`, `pre-upgrade`) |
+| Worker | Deployment + `ScaledObject` do KEDA pela profundidade de `scyther-worker.process` (1 a 6 réplicas, 2 mensagens por réplica). `emptyDir` com limite em `/work`, `terminationGracePeriodSeconds` = `SHUTDOWN_TIMEOUT` + 30 s. Sem o CRD do KEDA, fica com `worker.replicas` |
+| Notification | Deployment + HPA por CPU |
+| Web | Deployment (nginx sem root); o ingress manda `/auth`, `/me`, `/videos`, `/docs`, `/health` para a API e o resto para o front |
+| RabbitMQ | StatefulSet com a topologia do compose; usuário e hash da senha vêm dos values |
+| Redis, Mailpit | Deployment, sem persistência |
+| Postgres | Só em cluster local; na AWS é o RDS |
+| Observabilidade | Subcharts `prometheus`, `loki`, `tempo`, `grafana` e `alloy`, uma réplica cada, retenção de 3 dias |
+
+Todo serviço roda sem root (UID numérico), com root filesystem somente leitura e sem capabilities.
+
+### Segredos
+
+Um Secret com `DATABASE_URL`, `AMQP_URL`, `REDIS_URL`, `JWT_SECRET` e, se houver, credenciais de
+SMTP e S3. Na AWS o Secret vem do `scyther-infra` (`scyther-secrets`) e o chart só o referencia
+por `secrets.existingSecret`, para a senha do RDS não ficar em arquivo. A `AMQP_URL` usa o FQDN (`scyther-rabbitmq.<namespace>.svc`) porque o
+operador do KEDA a lê de outro namespace.
+
+A senha do RabbitMQ aparece em dois lugares: em texto no Secret (clientes) e como hash nas
+definitions (servidor), porque o RabbitMQ não cria o usuário padrão quando importa definitions no
+boot. Para trocar:
+
+```sh
+scripts/rabbitmq-password-hash.py 'nova-senha'   # vai em rabbitmq.passwordHash
+```
+
+### Cluster local (kind)
+
+```sh
+make kind-up      # cria o cluster, instala o KEDA, constrói e carrega as imagens, instala o chart
+make kind-down
+```
+
+Precisa de `kind`, `helm`, `kubectl` e dos repositórios irmãos. `SERVICES="worker notification api web"`
+inclui a API e o front quando eles tiverem imagem (com `--set api.enabled=true,web.enabled=true`).
+
+### Deploy na AWS
+
+O [`scyther-infra`](https://github.com/scyther-cutter/scyther-infra) cria o cluster, instala KEDA,
+Traefik, metrics-server e Cluster Autoscaler e gera os values deste ambiente (registro do ECR,
+bucket, Secret, senha do RabbitMQ e o hash dela, endereço do NLB):
+
+```sh
+cd ../scyther-infra
+make apply
+make chart-secret   # grava os values no secret HELM_VALUES_AWS deste repositório
+```
+
+Depois, o workflow manual `Deploy` faz `helm upgrade` no EKS com a tag escolhida. Ele precisa,
+no environment `academy`, dos secrets da sessão (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`) e do `HELM_VALUES_AWS`. Para instalar da sua máquina:
+
+```sh
+cd ../scyther-infra && make kubeconfig values && cd -
+helm upgrade --install scyther charts/scyther -n scyther \
+  -f ../scyther-infra/values-aws.local.yaml --set images.tag=<tag> --wait --timeout 15m
+```
+
+## Manutenção
+
+```sh
+make sync     # regenera charts/scyther/files/rabbitmq/topology.json a partir do compose
+make check    # falha se a topologia ou os alertas do chart divergirem do ambiente local
+make lint     # check + helm lint
+```
+
+O CI roda `make check`, `make lint`, kubeconform nos manifests renderizados e valida os compose.

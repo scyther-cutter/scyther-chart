@@ -1,0 +1,207 @@
+{
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "scyther.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "scyther-worker.process",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-worker.process.dlq",
+        "x-delivery-limit": 10
+      }
+    },
+    {
+      "name": "scyther-worker.process.retry.5s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 5000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-worker.process"
+      }
+    },
+    {
+      "name": "scyther-worker.process.retry.30s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 30000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-worker.process"
+      }
+    },
+    {
+      "name": "scyther-worker.process.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "scyther-api.inbox",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-api.inbox.dlq",
+        "x-delivery-limit": 10
+      }
+    },
+    {
+      "name": "scyther-api.inbox.retry.5s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 5000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-api.inbox"
+      }
+    },
+    {
+      "name": "scyther-api.inbox.retry.30s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 30000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-api.inbox"
+      }
+    },
+    {
+      "name": "scyther-api.inbox.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "scyther-notification.inbox",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-notification.inbox.dlq",
+        "x-delivery-limit": 10
+      }
+    },
+    {
+      "name": "scyther-notification.inbox.retry.5s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 5000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-notification.inbox"
+      }
+    },
+    {
+      "name": "scyther-notification.inbox.retry.30s",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-message-ttl": 30000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "scyther-notification.inbox"
+      }
+    },
+    {
+      "name": "scyther-notification.inbox.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "scyther.events",
+      "vhost": "/",
+      "destination": "scyther-worker.process",
+      "destination_type": "queue",
+      "routing_key": "cmd.video.process",
+      "arguments": {}
+    },
+    {
+      "source": "scyther.events",
+      "vhost": "/",
+      "destination": "scyther-api.inbox",
+      "destination_type": "queue",
+      "routing_key": "evt.video.*",
+      "arguments": {}
+    },
+    {
+      "source": "scyther.events",
+      "vhost": "/",
+      "destination": "scyther-notification.inbox",
+      "destination_type": "queue",
+      "routing_key": "evt.video.completed",
+      "arguments": {}
+    },
+    {
+      "source": "scyther.events",
+      "vhost": "/",
+      "destination": "scyther-notification.inbox",
+      "destination_type": "queue",
+      "routing_key": "evt.video.failed",
+      "arguments": {}
+    }
+  ]
+}

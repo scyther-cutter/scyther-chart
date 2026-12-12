@@ -1,0 +1,26 @@
+# Referência do que o scyther-infra gera em `terraform output -raw helm_values` (make chart-secret
+# grava no secret HELM_VALUES_AWS). Os <...> vêm do apply; não preencha à mão.
+
+images:
+  registry: <conta>.dkr.ecr.us-east-1.amazonaws.com
+
+global:
+  webBaseUrl: http://<hostname-do-nlb>
+
+secrets:
+  existingSecret: scyther-secrets
+
+s3:
+  bucket: scyther-videos-<conta>
+  region: us-east-1
+
+ingress:
+  className: traefik
+
+rabbitmq:
+  password: <gerada>
+  passwordHash: <hash da senha gerada>
+
+worker:
+  autoscaling:
+    maxReplicas: 4

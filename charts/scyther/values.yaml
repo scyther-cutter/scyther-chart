@@ -1,0 +1,431 @@
+# Fora de `global` de propósito: os subcharts (Grafana, kube-state-metrics...) leem
+# global.imageRegistry e passariam a baixar as próprias imagens do ECR.
+images:
+  registry: ""
+  tag: latest
+  pullPolicy: IfNotPresent
+
+global:
+  otlpEndpoint: http://alloy:4318
+  webBaseUrl: http://localhost:8080
+  logLevel: info
+
+# Na AWS, prefira criar o Secret fora do chart (existingSecret) para a senha do RDS não ficar em arquivo de values.
+secrets:
+  existingSecret: ""
+  # Vazio = monta a URL do Postgres do próprio chart (postgres.enabled).
+  databaseUrl: ""
+  jwtSecret: troque-este-segredo-com-32-caracteres
+  smtpUser: ""
+  smtpPassword: ""
+  # Vazio = credenciais padrão do SDK (LabRole via perfil da instância).
+  s3AccessKey: ""
+  s3SecretKey: ""
+
+s3:
+  bucket: scyther-videos
+  region: us-east-1
+  endpoint: ""
+  # Endpoint usado para assinar URLs que vão ao navegador. Vazio = o mesmo de endpoint.
+  publicEndpoint: ""
+  usePathStyle: false
+
+api:
+  enabled: true
+  image:
+    repository: scyther-api
+    tag: ""
+  runAsUser: 65532  # distroless nonroot
+  port: 3000
+  replicas: 2
+  ingressPaths: [/auth, /me, /videos, /docs, /health]
+  migrate:
+    enabled: true
+    args: [src/migrate.ts]
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  env: {}
+
+worker:
+  enabled: true
+  image:
+    repository: scyther-worker
+    tag: ""
+  runAsUser: 65532  # distroless nonroot
+  # Vídeos em paralelo por pod (= prefetch). O ffmpeg divide as CPUs do pod entre eles.
+  concurrency: 2
+  # O pod ganha 30 s a mais de terminationGracePeriodSeconds para fechar conexões.
+  shutdownTimeoutSeconds: 300
+  # Precisa caber o vídeo e os frames de `concurrency` jobs.
+  workDirSizeLimit: 6Gi
+  maxSizeBytes: "2147483648"
+  maxDuration: 30m
+  replicas: 1
+  autoscaling:
+    # Precisa do KEDA instalado no cluster. Sem o CRD, o worker fica com `replicas`.
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 6
+    # Mensagens prontas por réplica antes de escalar. Igual à concorrência: cada pod ocupado.
+    queueLength: "2"
+    pollingInterval: 5
+    cooldownPeriod: 120
+  resources:
+    requests: { cpu: 1000m, memory: 512Mi, ephemeral-storage: 1Gi }
+    limits: { cpu: 2000m, memory: 1536Mi }
+  env: {}
+
+notification:
+  enabled: true
+  image:
+    repository: scyther-notification
+    tag: ""
+  runAsUser: 65532  # distroless nonroot
+  replicas: 1
+  mailFrom: Scyther <nao-responda@scyther.local>
+  # Vazio = Mailpit do chart (ADR 0014). Para SMTP real, preencha e use secrets.smtpUser/Password.
+  smtpHost: ""
+  smtpPort: 1025
+  smtpSecure: false
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 192Mi }
+  env: {}
+
+web:
+  enabled: true
+  image:
+    repository: scyther-web
+    tag: ""
+  runAsUser: 101  # nginx-unprivileged
+  port: 8080
+  replicas: 1
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 64Mi }
+  env: {}
+
+ingress:
+  enabled: true
+  className: ""
+  host: ""
+  # Com controlador que bufferiza respostas (não é o caso do Traefik), desligue o buffering do SSE.
+  annotations: {}
+  tls: []
+
+rabbitmq:
+  enabled: true
+  image: rabbitmq:4.2-management-alpine
+  username: scyther
+  # A senha vai para o Secret (clientes) e o hash para as definitions (servidor).
+  # Gere o hash com scripts/rabbitmq-password-hash.py. O padrão é o hash de "scyther".
+  password: scyther
+  passwordHash: Q3P4YEoXQraoU4ixV8aJmgQ0fIUS2NDKMSEa+ZR/g+MOetDP
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 1Gi }
+
+redis:
+  enabled: true
+  image: redis:7.4-alpine
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+# Na AWS o banco é o RDS (secrets.databaseUrl). Este Postgres serve a clusters locais.
+postgres:
+  enabled: false
+  image: postgres:17-alpine
+  username: scyther
+  password: scyther
+  database: scyther
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.34
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+dashboards:
+  enabled: true
+
+
+prometheus:
+  enabled: true
+  alertmanager:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  prometheus-node-exporter:
+    enabled: false
+  kube-state-metrics:
+    enabled: true
+  server:
+    fullnameOverride: prometheus
+    global:
+      # 15 s: o painel do pico precisa acompanhar a fila em tempo quase real.
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    retention: 3d
+    persistentVolume:
+      size: 4Gi
+    resources:
+      requests: { cpu: 100m, memory: 384Mi }
+      limits: { memory: 1Gi }
+  # Mesmo conteúdo de local/observability/prometheus/alerts.yml (make check confere).
+  serverFiles:
+    alerting_rules.yml:
+      groups:
+      - name: scyther
+        rules:
+        - alert: ScytherMensagensNaDLQ
+          expr: sum by (queue) (rabbitmq_queue_messages{queue=~".+\\.dlq"}) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: Há mensagens numa DLQ do Scyther
+            description: Uma mensagem esgotou as tentativas ou falhou com erro inesperado. Veja o label queue.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
+        - alert: ScytherTaxaDeFalhaAlta
+          expr: |
+            sum(rate(scyther_worker_jobs_total{outcome=~"failed|exhausted|dead_letter"}[10m]))
+              / sum(rate(scyther_worker_jobs_total{outcome=~"completed|failed|exhausted|dead_letter"}[10m])) > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Mais de 20% dos vídeos estão falhando
+            description: Taxa de falha definitiva do worker acima de 20% nos últimos 10 minutos.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
+        - alert: ScytherFilaParada
+          expr: |
+            sum(rabbitmq_queue_messages_ready{queue="scyther-worker.process"}) > 0
+              unless sum(scyther_worker_jobs_in_flight) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A fila de processamento tem mensagens e nenhum vídeo está sendo processado
+            description: scyther-worker.process tem mensagens prontas e nenhum worker processando há 5 minutos.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/stalled-queue.md
+        - alert: ScytherOutboxPendente
+          expr: max(scyther_api_outbox_oldest_pending_seconds) > 120
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: A API não está publicando os pedidos de processamento
+            description: A linha mais antiga da outbox espera publicação há mais de 2 minutos (RabbitMQ fora ou relay parado).
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/outbox-backlog.md
+        - alert: ScytherEmailsNaoEnviados
+          expr: sum(increase(scyther_notification_messages_total{result="dead_letter"}[10m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: E-mails do Scyther foram para a DLQ
+            description: O notification esgotou as tentativas de envio de pelo menos um e-mail.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
+
+loki:
+  enabled: true
+  fullnameOverride: loki
+  deploymentMode: SingleBinary
+  loki:
+    auth_enabled: false
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem
+    schemaConfig:
+      configs:
+        - from: "2026-01-01"
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    limits_config:
+      retention_period: 72h
+    compactor:
+      retention_enabled: true
+      delete_request_store: filesystem
+  singleBinary:
+    replicas: 1
+    persistence:
+      size: 4Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+  read: { replicas: 0 }
+  write: { replicas: 0 }
+  backend: { replicas: 0 }
+  gateway: { enabled: false }
+  chunksCache: { enabled: false }
+  resultsCache: { enabled: false }
+  lokiCanary: { enabled: false }
+  test: { enabled: false }
+
+tempo:
+  enabled: true
+  fullnameOverride: tempo
+  tempo:
+    retention: 72h
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+  persistence:
+    enabled: true
+    size: 4Gi
+
+grafana:
+  enabled: true
+  fullnameOverride: grafana
+  testFramework:
+    enabled: false
+  adminUser: admin
+  adminPassword: scyther
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          uid: prometheus
+          type: prometheus
+          url: http://prometheus
+          isDefault: true
+        - name: Tempo
+          uid: tempo
+          type: tempo
+          url: http://tempo:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki
+              filterByTraceID: true
+              spanStartTimeShift: -5m
+              spanEndTimeShift: 5m
+            serviceMap:
+              datasourceUid: prometheus
+        - name: Loki
+          uid: loki
+          type: loki
+          url: http://loki:3100
+          jsonData:
+            derivedFields:
+              - name: traceId
+                datasourceUid: tempo
+                matcherRegex: '"traceId":"(\w+)"'
+                url: $${__value.raw}
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+alloy:
+  enabled: true
+  fullnameOverride: alloy
+  controller:
+    type: deployment
+    replicas: 1
+  alloy:
+    extraPorts:
+      - name: otlp-grpc
+        port: 4317
+        targetPort: 4317
+        protocol: TCP
+      - name: otlp-http
+        port: 4318
+        targetPort: 4318
+        protocol: TCP
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 384Mi }
+    configMap:
+      content: |
+        otelcol.receiver.otlp "default" {
+          grpc { endpoint = "0.0.0.0:4317" }
+          http { endpoint = "0.0.0.0:4318" }
+          output { traces = [otelcol.processor.batch.default.input] }
+        }
+
+        otelcol.processor.batch "default" {
+          output { traces = [otelcol.exporter.otlp.tempo.input] }
+        }
+
+        otelcol.exporter.otlp "tempo" {
+          client {
+            endpoint = "tempo:4317"
+            tls { insecure = true }
+          }
+        }
+
+        discovery.kubernetes "pods" {
+          role = "pod"
+          namespaces { own_namespace = true }
+        }
+
+        discovery.relabel "pods" {
+          targets = discovery.kubernetes.pods.targets
+          rule {
+            source_labels = ["__meta_kubernetes_namespace"]
+            target_label  = "namespace"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_pod_name"]
+            target_label  = "pod"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_pod_container_name"]
+            target_label  = "container"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+            target_label  = "service"
+          }
+        }
+
+        loki.source.kubernetes "pods" {
+          targets    = discovery.relabel.pods.output
+          forward_to = [loki.write.default.receiver]
+        }
+
+        loki.write "default" {
+          endpoint { url = "http://loki:3100/loki/api/v1/push" }
+        }

@@ -1,0 +1,114 @@
+name: scyther
+
+include:
+  - compose.yaml
+  - compose.observability.yaml
+
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  LOG_LEVEL: info
+
+services:
+  worker:
+    build: ../scyther-worker
+    environment:
+      <<: *otel
+      AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://s3:9000
+      S3_BUCKET: ${S3_BUCKET:-scyther-videos}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-scyther}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-scyther-secret}
+      S3_USE_PATH_STYLE: "true"
+      WORKER_CONCURRENCY: "2"
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
+
+  notification:
+    build: ../scyther-notification
+    environment:
+      <<: *otel
+      AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: Scyther <nao-responda@scyther.local>
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:5173}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+
+  api-migrate:
+    profiles: [api]
+    build: ../scyther-api
+    command: [src/migrate.ts]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    profiles: [api]
+    build: ../scyther-api
+    environment:
+      <<: *otel
+      DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
+      PORT: "3000"
+      JWT_SECRET: ${JWT_SECRET:-segredo-local-com-pelo-menos-32-caracteres}
+      AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://s3:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-9000}
+      S3_BUCKET: ${S3_BUCKET:-scyther-videos}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-scyther}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-scyther-secret}
+      S3_FORCE_PATH_STYLE: "true"
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      api-migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  web:
+    profiles: [web]
+    build: ../scyther-web
+    ports:
+      - "${WEB_PORT:-5173}:8080"
+    depends_on: [api]
+
+  carga-seed:
+    profiles: [carga]
+    image: amazon/aws-cli:2.42.4
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-scyther}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-scyther-secret}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+    command: [--endpoint-url, http://s3:9000, s3, cp, /load/sample.mp4, "s3://${S3_BUCKET:-scyther-videos}/uploads/00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-00000000ca7a/source"]
+    volumes:
+      - ./load:/load:ro
+    depends_on:
+      s3-init: { condition: service_completed_successfully }
+    restart: "no"
+
+  carga:
+    profiles: [carga]
+    image: grafana/k6:2.4.0
+    command: [run, /load/peak.js]
+    environment:
+      MODE: ${MODE:-broker}
+      VIDEOS: ${VIDEOS:-200}
+      RATE: ${RATE:-20}
+      RABBITMQ_URL: http://rabbitmq:15672
+      API_URL: http://api:3000
+    volumes:
+      - ./load:/load:ro
+    # Sem depender do worker: o `run` reconciliaria as réplicas e desfaria o --scale.
+    depends_on:
+      carga-seed: { condition: service_completed_successfully }

@@ -1,0 +1,75 @@
+{{- if .Values.postgres.enabled }}
+{{- $p := .Values.postgres }}
+{{- $ctx := dict "root" . "component" "postgres" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: {{ include "scyther.host" $ctx }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "scyther.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "scyther.labels" $ctx | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 70
+      containers:
+        - name: postgres
+          image: {{ $p.image }}
+          env:
+            - name: POSTGRES_USER
+              value: {{ $p.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ $p.database | quote }}
+            {{- include "scyther.secretEnv" (dict "root" . "name" "POSTGRES_PASSWORD") | nindent 12 }}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, {{ $p.username | quote }}, -d, {{ $p.database | quote }}]
+            periodSeconds: 5
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      {{- if not $p.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+  {{- if $p.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $p.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $p.persistence.size }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "scyther.selector" $ctx | nindent 4 }}
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+{{- end }}

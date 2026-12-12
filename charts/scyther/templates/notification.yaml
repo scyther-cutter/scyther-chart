@@ -1,0 +1,84 @@
+{{- if .Values.notification.enabled }}
+{{- $n := .Values.notification }}
+{{- $ctx := dict "root" . "component" "notification" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $n.autoscaling.enabled }}
+  replicas: {{ $n.replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "scyther.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "scyther.labels" $ctx | nindent 8 }}
+      annotations:
+        {{- include "scyther.scrapeAnnotations" (dict "port" 8080) | nindent 8 }}
+    spec:
+      securityContext:
+        {{- include "scyther.podSecurity" $n.runAsUser | nindent 8 }}
+      containers:
+        - name: notification
+          image: {{ include "scyther.image" (dict "root" . "image" $n.image) }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          securityContext:
+            {{- include "scyther.containerSecurity" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            {{- include "scyther.secretEnv" (dict "root" . "name" "AMQP_URL") | nindent 12 }}
+            {{- include "scyther.secretEnv" (dict "root" . "name" "REDIS_URL") | nindent 12 }}
+            {{- include "scyther.secretEnv" (dict "root" . "name" "SMTP_USER" "optional" true) | nindent 12 }}
+            {{- include "scyther.secretEnv" (dict "root" . "name" "SMTP_PASSWORD" "optional" true) | nindent 12 }}
+            {{- include "scyther.commonEnv" . | nindent 12 }}
+            - name: SMTP_HOST
+              value: {{ $n.smtpHost | default (include "scyther.host" (dict "root" . "component" "mailpit")) | quote }}
+            - name: SMTP_PORT
+              value: {{ $n.smtpPort | quote }}
+            - name: SMTP_SECURE
+              value: {{ $n.smtpSecure | quote }}
+            - name: MAIL_FROM
+              value: {{ $n.mailFrom | quote }}
+            - name: WEB_BASE_URL
+              value: {{ .Values.global.webBaseUrl | quote }}
+            {{- include "scyther.extraEnv" $n.env | nindent 12 }}
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          resources:
+            {{- toYaml $n.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "scyther.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- if $n.autoscaling.enabled }}
+---
+{{ include "scyther.hpa" (dict "root" . "component" "notification" "autoscaling" $n.autoscaling) }}
+{{- end }}
+{{- end }}

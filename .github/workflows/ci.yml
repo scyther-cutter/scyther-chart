@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.21.0
+
+      - name: Local environment copies up to date (RabbitMQ topology and alerts)
+        run: |
+          pip install --quiet pyyaml
+          make check
+
+      - name: helm lint (default and kind)
+        run: make lint
+
+      - name: Manifests valid against the Kubernetes schema
+        env:
+          KUBECONFORM_VERSION: v0.8.0
+        run: |
+          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          for values in values.yaml values-kind.yaml; do
+            helm template scyther charts/scyther -f "charts/scyther/$values" --api-versions keda.sh/v1alpha1 \
+              | ./kubeconform -strict -summary -ignore-missing-schemas \
+                  -schema-location default \
+                  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compose files valid
+        run: |
+          docker compose config --quiet
+          # O compose completo constrói dos repositórios irmãos: só a sintaxe é conferida aqui.
+          mkdir -p ../scyther-worker ../scyther-notification ../scyther-api ../scyther-web
+          docker compose -f compose.full.yaml --profile api --profile web --profile carga config --quiet

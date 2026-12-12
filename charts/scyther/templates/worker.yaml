@@ -1,0 +1,121 @@
+{{- if .Values.worker.enabled }}
+{{- $w := .Values.worker }}
+{{- $ctx := dict "root" . "component" "worker" }}
+{{- $keda := and $w.autoscaling.enabled (.Capabilities.APIVersions.Has "keda.sh/v1alpha1") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $keda }}
+  replicas: {{ $w.replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "scyther.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "scyther.labels" $ctx | nindent 8 }}
+      annotations:
+        {{- include "scyther.scrapeAnnotations" (dict "port" 8080) | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: {{ add $w.shutdownTimeoutSeconds 30 }}
+      securityContext:
+        {{- include "scyther.podSecurity" $w.runAsUser | nindent 8 }}
+        # O usuário nonroot da imagem distroless precisa escrever no emptyDir.
+        fsGroup: {{ $w.runAsUser }}
+      containers:
+        - name: worker
+          image: {{ include "scyther.image" (dict "root" . "image" $w.image) }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          securityContext:
+            {{- include "scyther.containerSecurity" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            {{- include "scyther.secretEnv" (dict "root" . "name" "AMQP_URL") | nindent 12 }}
+            {{- include "scyther.secretEnv" (dict "root" . "name" "REDIS_URL") | nindent 12 }}
+            {{- include "scyther.s3Env" . | nindent 12 }}
+            {{- include "scyther.commonEnv" . | nindent 12 }}
+            - name: WORKER_CONCURRENCY
+              value: {{ $w.concurrency | quote }}
+            - name: SHUTDOWN_TIMEOUT
+              value: {{ printf "%ds" (int $w.shutdownTimeoutSeconds) | quote }}
+            - name: MAX_SIZE_BYTES
+              value: {{ $w.maxSizeBytes | quote }}
+            - name: MAX_DURATION
+              value: {{ $w.maxDuration | quote }}
+            - name: WORK_DIR
+              value: /work
+            {{- include "scyther.extraEnv" $w.env | nindent 12 }}
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          resources:
+            {{- toYaml $w.resources | nindent 12 }}
+          volumeMounts:
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: work
+          emptyDir:
+            sizeLimit: {{ $w.workDirSizeLimit }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "scyther.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- if $keda }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "scyther.host" $ctx }}-rabbitmq
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: {{ include "scyther.secretName" . }}
+      key: AMQP_URL
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "scyther.host" $ctx }}
+  labels:
+    {{- include "scyther.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "scyther.host" $ctx }}
+  minReplicaCount: {{ $w.autoscaling.minReplicas }}
+  maxReplicaCount: {{ $w.autoscaling.maxReplicas }}
+  pollingInterval: {{ $w.autoscaling.pollingInterval }}
+  cooldownPeriod: {{ $w.autoscaling.cooldownPeriod }}
+  triggers:
+    - type: rabbitmq
+      metadata:
+        protocol: amqp
+        queueName: scyther-worker.process
+        mode: QueueLength
+        value: {{ $w.autoscaling.queueLength | quote }}
+      authenticationRef:
+        name: {{ include "scyther.host" $ctx }}-rabbitmq
+{{- end }}
+{{- end }}

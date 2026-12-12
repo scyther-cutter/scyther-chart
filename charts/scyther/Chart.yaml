@@ -1,0 +1,28 @@
+apiVersion: v2
+name: scyther
+description: Scyther — vídeo em frames. Serviços, RabbitMQ, Redis e observabilidade (LGTM + Alloy).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/scyther-cutter/scyther-docs
+dependencies:
+  - name: prometheus
+    version: 31.2.0
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: prometheus.enabled
+  - name: loki
+    version: 7.7.0
+    repository: https://grafana.github.io/helm-charts
+    condition: loki.enabled
+  - name: tempo
+    version: 1.24.4
+    repository: https://grafana.github.io/helm-charts
+    condition: tempo.enabled
+  - name: grafana
+    version: 10.5.15
+    repository: https://grafana.github.io/helm-charts
+    condition: grafana.enabled
+  - name: alloy
+    version: 1.16.1
+    repository: https://grafana.github.io/helm-charts
+    condition: alloy.enabled

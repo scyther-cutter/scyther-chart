@@ -1,0 +1,30 @@
+# Imagens carregadas com `kind load docker-image`, sem registro.
+
+images:
+  pullPolicy: Never
+  tag: local
+
+secrets:
+  s3AccessKey: scyther
+  s3SecretKey: scyther-secret
+
+s3:
+  endpoint: http://rustfs:9000
+  publicEndpoint: http://localhost:9000
+  usePathStyle: true
+
+postgres:
+  enabled: true
+
+# A API e o front entram quando as imagens existirem: --set api.enabled=true,web.enabled=true
+api:
+  enabled: false
+web:
+  enabled: false
+
+worker:
+  resources:
+    requests: { cpu: 250m, memory: 256Mi, ephemeral-storage: 256Mi }
+    limits: { cpu: 1000m, memory: 1Gi }
+  autoscaling:
+    maxReplicas: 4
