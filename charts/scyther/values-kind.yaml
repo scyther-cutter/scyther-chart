@@ -1,5 +1,4 @@
-# Cluster local (kind). Imagens carregadas com `kind load docker-image`, sem registro.
-# S3 e bucket vêm de local/kind/rustfs.yaml. Uso: make kind-up (ver README).
+# Imagens carregadas com `kind load docker-image`, sem registro.
 
 global:
   imagePullPolicy: Never

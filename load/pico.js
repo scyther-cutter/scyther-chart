@@ -1,9 +1,3 @@
-// Pico de pedidos com prova de "zero perda": solicitados = concluídos + falhos.
-//
-// MODE=broker (padrão): publica cmd.video.process direto no RabbitMQ, todos apontando para o
-// mesmo vídeo já enviado ao S3 (load/seed.sh), com chave no formato do contrato. Exercita worker, KEDA e notification sem a API.
-// MODE=api: fluxo do usuário pela API (login, POST /videos, PUT das partes, complete).
-//
 // A contagem final não confia no k6: uma fila temporária ligada a evt.video.completed e
 // evt.video.failed recebe uma cópia de cada evento final, e o teardown espera ela chegar ao
 // número de pedidos aceitos.

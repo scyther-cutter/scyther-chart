@@ -1,4 +1,3 @@
-# S3 compatível dentro do kind, com o mesmo bucket, CORS e lifecycle do compose.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

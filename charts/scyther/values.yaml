@@ -1,5 +1,3 @@
-# Valores padrão pensados para o EKS do AWS Academy (ADR 0013). values-kind.yaml adapta para um
-# cluster local; values-aws.yaml mostra o que a infra precisa preencher.
 
 global:
   # Registro das imagens dos serviços, ex. 123456789012.dkr.ecr.us-east-1.amazonaws.com.
@@ -13,8 +11,7 @@ global:
   webBaseUrl: http://localhost:8080
   logLevel: info
 
-# Um Secret com tudo que é sensível. Na AWS, prefira criar o Secret fora do chart
-# (existingSecret) para a senha do RDS não ficar em arquivo de values.
+# Na AWS, prefira criar o Secret fora do chart (existingSecret) para a senha do RDS não ficar em arquivo de values.
 secrets:
   existingSecret: ""
   # Vazio = monta a URL do Postgres do próprio chart (postgres.enabled).
@@ -175,14 +172,10 @@ mailpit:
     requests: { cpu: 20m, memory: 32Mi }
     limits: { memory: 128Mi }
 
-# Dashboard "Scyther — Operação" num ConfigMap que o sidecar do Grafana carrega.
 dashboards:
   enabled: true
 
-# ---------------------------------------------------------------------------------------------
-# Observabilidade (ADR da Fase 4: Alloy + Prometheus + Loki + Tempo + Grafana), enxuta para o
-# Academy: uma réplica de cada, retenção curta.
-# ---------------------------------------------------------------------------------------------
+# Observabilidade enxuta para caber no Academy: uma réplica de cada, retenção curta.
 
 prometheus:
   enabled: true
@@ -390,7 +383,6 @@ alloy:
       limits: { memory: 384Mi }
     configMap:
       content: |
-        // Trace: recebe OTLP dos serviços e entrega ao Tempo.
         otelcol.receiver.otlp "default" {
           grpc { endpoint = "0.0.0.0:4317" }
           http { endpoint = "0.0.0.0:4318" }
@@ -408,7 +400,6 @@ alloy:
           }
         }
 
-        // Logs: lê os logs dos pods do namespace pela API do Kubernetes e manda ao Loki.
         discovery.kubernetes "pods" {
           role = "pod"
           namespaces { own_namespace = true }

@@ -1,5 +1,4 @@
 #!/bin/sh
-# Envia o vídeo de amostra para a chave que o modo broker do k6 usa.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 docker run --rm --network host -v "$here:/load:ro" \

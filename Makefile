@@ -25,8 +25,6 @@ lint: check deps
 template:
 	helm template scyther $(CHART) --api-versions keda.sh/v1alpha1
 
-# Cluster local com KEDA, S3 (RustFS) e o chart. Os serviços são construídos dos repositórios
-# irmãos (../scyther-worker, ../scyther-notification, ...).
 kind-up:
 	$(KIND) get clusters | grep -qx $(CLUSTER) || $(KIND) create cluster --name $(CLUSTER)
 	helm repo add kedacore https://kedacore.github.io/charts >/dev/null

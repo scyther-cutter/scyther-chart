@@ -1,6 +1,3 @@
-# Observabilidade local: a mesma stack do chart (Alloy, Prometheus, Loki, Tempo, Grafana) e o
-# mesmo dashboard. Entra pelo compose.full.yaml.
-
 services:
   alloy:
     image: grafana/alloy:v1.22.1

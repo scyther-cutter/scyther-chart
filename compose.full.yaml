@@ -1,10 +1,3 @@
-# Tudo de uma vez (§5.15 do design): infraestrutura, serviços dos repositórios irmãos e
-# observabilidade. Plano B da demo se o Academy falhar.
-#
-#   docker compose -f compose.full.yaml up -d --build
-#   docker compose -f compose.full.yaml --profile api --profile web up -d --build
-#   docker compose -f compose.full.yaml up -d --scale worker=3
-#   docker compose -f compose.full.yaml --profile carga run --rm carga
 name: scyther
 
 include:
@@ -90,7 +83,6 @@ services:
       - "${WEB_PORT:-5173}:8080"
     depends_on: [api]
 
-  # Teste de pico (load/pico.js). Sem a API, publica direto no broker.
   carga-seed:
     profiles: [carga]
     image: amazon/aws-cli:2.42.4

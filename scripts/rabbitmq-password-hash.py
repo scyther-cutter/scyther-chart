@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Imprime o password_hash do RabbitMQ (rabbit_password_hashing_sha256) para uma senha.
-
-Uso: scripts/rabbitmq-password-hash.py 'minha-senha'
-"""
 import base64
 import hashlib
 import os

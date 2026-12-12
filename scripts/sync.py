@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Gera no chart as cópias do que o ambiente local já declara, ou confere se estão em dia (--check)."""
 import json
 import sys
 from pathlib import Path

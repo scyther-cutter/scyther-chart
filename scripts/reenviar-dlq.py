@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Reenvia as mensagens de uma DLQ para a fila principal, pela API de gestão do RabbitMQ.
-
-Uso: scripts/reenviar-dlq.py <fila>.dlq [--max N] [--url http://localhost:15672] [--user scyther]
-A senha vem de RABBITMQ_PASSWORD (padrão: scyther).
-
-Primeiro copia (sem tirar da DLQ), republica cada mensagem na exchange padrão com a routing key
+"""Primeiro copia (sem tirar da DLQ), republica cada mensagem na exchange padrão com a routing key
 da fila principal e só depois remove da DLQ as que foram republicadas. Se cair no meio, a pior
 consequência é uma mensagem repetida, que a idempotência por messageId absorve (ADR 0006).
 """
