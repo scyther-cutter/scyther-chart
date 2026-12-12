@@ -8,7 +8,6 @@ global:
   webBaseUrl: http://<hostname-do-nlb>
 
 secrets:
-  # Criado pelo Terraform com DATABASE_URL (RDS), AMQP_URL, REDIS_URL e JWT_SECRET.
   existingSecret: scyther-secrets
 
 s3:

@@ -1,16 +1,12 @@
-
 # Fora de `global` de propósito: os subcharts (Grafana, kube-state-metrics...) leem
 # global.imageRegistry e passariam a baixar as próprias imagens do ECR.
 images:
-  # Ex. 123456789012.dkr.ecr.us-east-1.amazonaws.com. Vazio = sem registro (kind load).
   registry: ""
   tag: latest
   pullPolicy: IfNotPresent
 
 global:
-  # Destino OTLP/HTTP dos spans. Vazio = serviços não exportam trace.
   otlpEndpoint: http://alloy:4318
-  # Endereço público do front: vira o link dos e-mails.
   webBaseUrl: http://localhost:8080
   logLevel: info
 
@@ -29,7 +25,6 @@ secrets:
 s3:
   bucket: scyther-videos
   region: us-east-1
-  # Vazio = AWS. Num cluster local, aponte para um S3 compatível.
   endpoint: ""
   # Endpoint usado para assinar URLs que vão ao navegador. Vazio = o mesmo de endpoint.
   publicEndpoint: ""
@@ -43,7 +38,6 @@ api:
   runAsUser: 65532  # distroless nonroot
   port: 3000
   replicas: 2
-  # Rotas que o ingress manda para a API; o resto vai para o front.
   ingressPaths: [/auth, /me, /videos, /docs, /health]
   migrate:
     enabled: true
@@ -68,7 +62,7 @@ worker:
   concurrency: 2
   # O pod ganha 30 s a mais de terminationGracePeriodSeconds para fechar conexões.
   shutdownTimeoutSeconds: 300
-  # Limite do disco efêmero. Precisa caber o vídeo e os frames de `concurrency` jobs.
+  # Precisa caber o vídeo e os frames de `concurrency` jobs.
   workDirSizeLimit: 6Gi
   maxSizeBytes: "2147483648"
   maxDuration: 30m
@@ -126,8 +120,7 @@ ingress:
   enabled: true
   className: ""
   host: ""
-  # O Traefik do scyther-infra não bufferiza o SSE (/videos/events); com outro controlador, pode
-  # ser preciso desligar o buffering de resposta por anotação.
+  # Com controlador que bufferiza respostas (não é o caso do Traefik), desligue o buffering do SSE.
   annotations: {}
   tls: []
 
@@ -179,7 +172,6 @@ mailpit:
 dashboards:
   enabled: true
 
-# Observabilidade enxuta para caber no Academy: uma réplica de cada, retenção curta.
 
 prometheus:
   enabled: true
