@@ -1,0 +1,53 @@
+name: Deploy
+
+# Manual: as credenciais do AWS Academy valem por uma sessão e o cluster nem sempre existe.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Tag das imagens no ECR (12 primeiros caracteres do commit, ou latest)
+        default: latest
+      cluster:
+        description: Nome do cluster EKS
+        default: scyther
+
+permissions:
+  contents: read
+
+concurrency: deploy
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    environment: academy
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.21.0
+
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
+
+      - name: helm upgrade
+        env:
+          CLUSTER: ${{ inputs.cluster }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          VALUES_AWS: ${{ secrets.HELM_VALUES_AWS }}
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER"
+          printf '%s' "$VALUES_AWS" > values-aws.local.yaml
+          helm dependency build charts/scyther
+          helm upgrade --install scyther charts/scyther -n scyther --create-namespace \
+            -f charts/scyther/values.yaml -f values-aws.local.yaml \
+            --set global.imageRegistry="$REGISTRY" --set global.imageTag="$IMAGE_TAG" \
+            --wait --timeout 15m
