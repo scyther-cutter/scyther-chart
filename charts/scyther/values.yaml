@@ -92,7 +92,7 @@ notification:
   image:
     repository: scyther-notification
     tag: ""
-  runAsUser: 1000  # usuário bun
+  runAsUser: 65532  # distroless nonroot
   replicas: 1
   mailFrom: Scyther <nao-responda@scyther.local>
   # Vazio = Mailpit do chart (ADR 0014). Para SMTP real, preencha e use secrets.smtpUser/Password.
