@@ -90,10 +90,17 @@ A mesma stack nos dois ambientes (Alloy, Prometheus, Loki, Tempo, Grafana) e o m
 - **Logs:** o Alloy lê os logs dos contêineres (Docker no compose, API do Kubernetes no cluster) com
   o label `service`. No Grafana, o `traceId` de uma linha de log abre o trace no Tempo.
 - **Alertas** ([`local/observability/prometheus/alerts.yml`](local/observability/prometheus/alerts.yml)):
-  mensagem em DLQ, taxa de falha acima de 20%, fila parada e e-mail que esgotou as tentativas.
+  mensagem em DLQ, taxa de falha acima de 20%, fila com mensagens e nenhum vídeo em processamento,
+  outbox parada e e-mail que esgotou as tentativas. Cada alerta tem `runbook_url` para o runbook no
+  `scyther-docs`; limiares e justificativas em `docs/observabilidade/slos.md`.
 
-O painel "Solicitados" lê `scyther_api_videos_queued_total`, que a API precisa expor (vídeos
-aceitos em `complete` e reprocessamento).
+A API precisa expor duas métricas que o dashboard e os alertas já usam:
+`scyther_api_videos_queued_total` (vídeos aceitos em `complete` e reprocessamento, painel
+"Solicitados") e `scyther_api_outbox_oldest_pending_seconds` (idade da linha mais antiga sem
+`published_at`, alerta de outbox).
+
+Para reenviar uma DLQ depois de corrigir a causa: `scripts/reenviar-dlq.py <fila>.dlq` (ver o
+runbook de DLQ antes: a cópia de um vídeo que esgotou as tentativas não deve ser reenviada).
 
 ## Teste de pico (k6)
 

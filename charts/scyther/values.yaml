@@ -210,44 +210,57 @@ prometheus:
   serverFiles:
     alerting_rules.yml:
       groups:
-        - name: scyther
-          rules:
-            - alert: ScytherMensagensNaDLQ
-              expr: sum by (queue) (rabbitmq_queue_messages{queue=~".+\\.dlq"}) > 0
-              for: 1m
-              labels:
-                severity: warning
-              annotations:
-                summary: Há mensagens numa DLQ do Scyther
-                description: Uma mensagem esgotou as tentativas ou falhou com erro inesperado. Veja o label queue e o runbook de DLQ.
-            - alert: ScytherTaxaDeFalhaAlta
-              expr: |
-                sum(rate(scyther_worker_jobs_total{outcome=~"failed|exhausted|dead_letter"}[10m]))
-                  / sum(rate(scyther_worker_jobs_total{outcome=~"completed|failed|exhausted|dead_letter"}[10m])) > 0.2
-              for: 5m
-              labels:
-                severity: warning
-              annotations:
-                summary: Mais de 20% dos vídeos estão falhando
-                description: Taxa de falha definitiva do worker acima de 20% nos últimos 10 minutos.
-            - alert: ScytherFilaParada
-              expr: |
-                sum(rabbitmq_queue_messages_ready{queue="scyther-worker.process"}) > 0
-                  unless sum(increase(scyther_worker_jobs_total[10m])) > 0
-              for: 5m
-              labels:
-                severity: critical
-              annotations:
-                summary: A fila de processamento tem mensagens e nenhum worker está consumindo
-                description: scyther-worker.process acumula mensagens sem nenhum job tratado em 10 minutos.
-            - alert: ScytherEmailsNaoEnviados
-              expr: sum(increase(scyther_notification_messages_total{result="dead_letter"}[10m])) > 0
-              for: 1m
-              labels:
-                severity: warning
-              annotations:
-                summary: E-mails do Scyther foram para a DLQ
-                description: O notification esgotou as tentativas de envio de pelo menos um e-mail.
+      - name: scyther
+        rules:
+        - alert: ScytherMensagensNaDLQ
+          expr: sum by (queue) (rabbitmq_queue_messages{queue=~".+\\.dlq"}) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: Há mensagens numa DLQ do Scyther
+            description: Uma mensagem esgotou as tentativas ou falhou com erro inesperado. Veja o label queue.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
+        - alert: ScytherTaxaDeFalhaAlta
+          expr: |
+            sum(rate(scyther_worker_jobs_total{outcome=~"failed|exhausted|dead_letter"}[10m]))
+              / sum(rate(scyther_worker_jobs_total{outcome=~"completed|failed|exhausted|dead_letter"}[10m])) > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Mais de 20% dos vídeos estão falhando
+            description: Taxa de falha definitiva do worker acima de 20% nos últimos 10 minutos.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
+        - alert: ScytherFilaParada
+          expr: |
+            sum(rabbitmq_queue_messages_ready{queue="scyther-worker.process"}) > 0
+              unless sum(scyther_worker_jobs_in_flight) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A fila de processamento tem mensagens e nenhum vídeo está sendo processado
+            description: scyther-worker.process tem mensagens prontas e nenhum worker processando há 5 minutos.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/fila-parada.md
+        - alert: ScytherOutboxPendente
+          expr: max(scyther_api_outbox_oldest_pending_seconds) > 120
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: A API não está publicando os pedidos de processamento
+            description: A linha mais antiga da outbox espera publicação há mais de 2 minutos (RabbitMQ fora ou relay parado).
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/outbox-pendente.md
+        - alert: ScytherEmailsNaoEnviados
+          expr: sum(increase(scyther_notification_messages_total{result="dead_letter"}[10m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: E-mails do Scyther foram para a DLQ
+            description: O notification esgotou as tentativas de envio de pelo menos um e-mail.
+            runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
 
 loki:
   enabled: true
