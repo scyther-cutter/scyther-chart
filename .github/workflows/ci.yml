@@ -18,15 +18,15 @@ jobs:
         with:
           version: v3.21.0
 
-      - name: Cópias do ambiente local em dia (topologia do RabbitMQ e alertas)
+      - name: Local environment copies up to date (RabbitMQ topology and alerts)
         run: |
           pip install --quiet pyyaml
           make check
 
-      - name: helm lint (padrão e kind)
+      - name: helm lint (default and kind)
         run: make lint
 
-      - name: Manifests válidos contra o schema do Kubernetes
+      - name: Manifests valid against the Kubernetes schema
         env:
           KUBECONFORM_VERSION: v0.8.0
         run: |
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Arquivos do compose válidos
+      - name: Compose files valid
         run: |
           docker compose config --quiet
           # O compose completo constrói dos repositórios irmãos: só a sintaxe é conferida aqui.

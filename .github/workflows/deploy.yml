@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Tag das imagens no ECR (12 primeiros caracteres do commit, ou latest)
+        description: ECR image tag (first 12 characters of the commit, or latest)
         default: latest
       cluster:
-        description: Nome do cluster EKS
+        description: EKS cluster name
         default: scyther
 
 permissions:
