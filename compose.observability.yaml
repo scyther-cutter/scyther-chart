@@ -38,7 +38,7 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-scyther}
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/scyther-operacao.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/scyther-operations.json
     volumes:
       - ./local/observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./charts/scyther/files/dashboards:/var/lib/grafana/dashboards:ro

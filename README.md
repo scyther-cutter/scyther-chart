@@ -8,7 +8,7 @@ Chart Helm umbrella do Scyther (serviços, RabbitMQ, Redis e observabilidade), o
 | Infra local (Postgres, Redis, RabbitMQ, S3, Mailpit) | `compose.yaml`, incluído pelo compose de cada serviço |
 | Tudo local: infra + serviços + observabilidade | `compose.full.yaml` |
 | Chart Helm | `charts/scyther` |
-| Teste de pico | `load/pico.js` |
+| Teste de pico | `load/peak.js` |
 
 Design, ADRs e contratos: [`scyther-cutter/scyther-docs`](https://github.com/scyther-cutter/scyther-docs).
 
@@ -81,7 +81,7 @@ inclui o host, e o navegador não resolve `s3`.
 ## Observabilidade
 
 A mesma stack nos dois ambientes (Alloy, Prometheus, Loki, Tempo, Grafana) e o mesmo dashboard,
-[`charts/scyther/files/dashboards/scyther-operacao.json`](charts/scyther/files/dashboards/scyther-operacao.json).
+[`charts/scyther/files/dashboards/scyther-operations.json`](charts/scyther/files/dashboards/scyther-operations.json).
 
 - **Métricas:** o Prometheus raspa `/metrics` do worker, do notification e da API, e o plugin
   `rabbitmq_prometheus` com métricas por fila (`prometheus.return_per_object_metrics`).
@@ -92,19 +92,19 @@ A mesma stack nos dois ambientes (Alloy, Prometheus, Loki, Tempo, Grafana) e o m
 - **Alertas** ([`local/observability/prometheus/alerts.yml`](local/observability/prometheus/alerts.yml)):
   mensagem em DLQ, taxa de falha acima de 20%, fila com mensagens e nenhum vídeo em processamento,
   outbox parada e e-mail que esgotou as tentativas. Cada alerta tem `runbook_url` para o runbook no
-  `scyther-docs`; limiares e justificativas em `docs/observabilidade/slos.md`.
+  `scyther-docs`; limiares e justificativas em `docs/observability/slos.md`.
 
 A API precisa expor duas métricas que o dashboard e os alertas já usam:
 `scyther_api_videos_queued_total` (vídeos aceitos em `complete` e reprocessamento, painel
 "Solicitados") e `scyther_api_outbox_oldest_pending_seconds` (idade da linha mais antiga sem
 `published_at`, alerta de outbox).
 
-Para reenviar uma DLQ depois de corrigir a causa: `scripts/reenviar-dlq.py <fila>.dlq` (ver o
+Para reenviar uma DLQ depois de corrigir a causa: `scripts/requeue-dlq.py <fila>.dlq` (ver o
 runbook de DLQ antes: a cópia de um vídeo que esgotou as tentativas não deve ser reenviada).
 
 ## Teste de pico (k6)
 
-[`load/pico.js`](load/pico.js) dispara N pedidos e prova "zero perda": uma fila temporária ligada a
+[`load/peak.js`](load/peak.js) dispara N pedidos e prova "zero perda": uma fila temporária ligada a
 `evt.video.completed` e `evt.video.failed` recebe uma cópia de cada evento final, e o teste só passa
 quando ela chega ao número de pedidos aceitos.
 

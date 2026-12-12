@@ -31,7 +31,7 @@ groups:
     annotations:
       summary: A fila de processamento tem mensagens e nenhum vídeo está sendo processado
       description: scyther-worker.process tem mensagens prontas e nenhum worker processando há 5 minutos.
-      runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/fila-parada.md
+      runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/stalled-queue.md
   - alert: ScytherOutboxPendente
     expr: max(scyther_api_outbox_oldest_pending_seconds) > 120
     for: 2m
@@ -40,7 +40,7 @@ groups:
     annotations:
       summary: A API não está publicando os pedidos de processamento
       description: A linha mais antiga da outbox espera publicação há mais de 2 minutos (RabbitMQ fora ou relay parado).
-      runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/outbox-pendente.md
+      runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/outbox-backlog.md
   - alert: ScytherEmailsNaoEnviados
     expr: sum(increase(scyther_notification_messages_total{result="dead_letter"}[10m])) > 0
     for: 1m

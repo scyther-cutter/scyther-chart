@@ -100,7 +100,7 @@ services:
   carga:
     profiles: [carga]
     image: grafana/k6:2.4.0
-    command: [run, /load/pico.js]
+    command: [run, /load/peak.js]
     environment:
       MODE: ${MODE:-broker}
       VIDEOS: ${VIDEOS:-200}
