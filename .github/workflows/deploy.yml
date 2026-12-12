@@ -49,5 +49,5 @@ jobs:
           helm dependency build charts/scyther
           helm upgrade --install scyther charts/scyther -n scyther --create-namespace \
             -f charts/scyther/values.yaml -f values-aws.local.yaml \
-            --set global.imageRegistry="$REGISTRY" --set global.imageTag="$IMAGE_TAG" \
+            --set images.registry="$REGISTRY" --set images.tag="$IMAGE_TAG" \
             --wait --timeout 15m

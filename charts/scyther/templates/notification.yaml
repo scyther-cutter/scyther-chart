@@ -26,7 +26,7 @@ spec:
       containers:
         - name: notification
           image: {{ include "scyther.image" (dict "root" . "image" $n.image) }}
-          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
           securityContext:
             {{- include "scyther.containerSecurity" . | nindent 12 }}
           ports:

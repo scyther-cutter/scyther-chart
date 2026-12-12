@@ -1,8 +1,8 @@
 # Imagens carregadas com `kind load docker-image`, sem registro.
 
-global:
-  imagePullPolicy: Never
-  imageTag: local
+images:
+  pullPolicy: Never
+  tag: local
 
 secrets:
   s3AccessKey: scyther

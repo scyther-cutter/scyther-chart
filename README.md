@@ -127,7 +127,7 @@ RabbitMQ (`kubectl port-forward svc/scyther-rabbitmq 15672`).
 ```
 charts/scyther/
   values.yaml          padrão (EKS do Academy)
-  values-aws.yaml      o que a infra precisa preencher (saídas do Terraform)
+  values-aws.yaml      referência dos values que o scyther-infra gera
   values-kind.yaml     cluster local com kind
   files/rabbitmq/      topologia gerada de local/rabbitmq/definitions.json (make sync)
   files/dashboards/    dashboards do Grafana
@@ -151,8 +151,8 @@ Todo serviço roda sem root (UID numérico), com root filesystem somente leitura
 ### Segredos
 
 Um Secret com `DATABASE_URL`, `AMQP_URL`, `REDIS_URL`, `JWT_SECRET` e, se houver, credenciais de
-SMTP e S3. Na AWS, crie o Secret fora do chart e passe `secrets.existingSecret`, para a senha do
-RDS não ficar em arquivo. A `AMQP_URL` usa o FQDN (`scyther-rabbitmq.<namespace>.svc`) porque o
+SMTP e S3. Na AWS o Secret vem do `scyther-infra` (`scyther-secrets`) e o chart só o referencia
+por `secrets.existingSecret`, para a senha do RDS não ficar em arquivo. A `AMQP_URL` usa o FQDN (`scyther-rabbitmq.<namespace>.svc`) porque o
 operador do KEDA a lê de outro namespace.
 
 A senha do RabbitMQ aparece em dois lugares: em texto no Secret (clientes) e como hash nas
@@ -175,10 +175,25 @@ inclui a API e o front quando eles tiverem imagem (com `--set api.enabled=true,w
 
 ### Deploy na AWS
 
-O workflow manual `Deploy` faz `helm upgrade` no EKS com a tag escolhida. Precisa, no environment
-`academy`, dos secrets da sessão (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)
-e de `HELM_VALUES_AWS` com o conteúdo do `values-aws.yaml` preenchido. Pré-requisitos no cluster:
-KEDA e um controlador de ingress (criados pelo `scyther-infra`).
+O [`scyther-infra`](https://github.com/scyther-cutter/scyther-infra) cria o cluster, instala KEDA,
+Traefik, metrics-server e Cluster Autoscaler e gera os values deste ambiente (registro do ECR,
+bucket, Secret, senha do RabbitMQ e o hash dela, endereço do NLB):
+
+```sh
+cd ../scyther-infra
+make apply
+make chart-secret   # grava os values no secret HELM_VALUES_AWS deste repositório
+```
+
+Depois, o workflow manual `Deploy` faz `helm upgrade` no EKS com a tag escolhida. Ele precisa,
+no environment `academy`, dos secrets da sessão (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`) e do `HELM_VALUES_AWS`. Para instalar da sua máquina:
+
+```sh
+cd ../scyther-infra && make kubeconfig values && cd -
+helm upgrade --install scyther charts/scyther -n scyther \
+  -f ../scyther-infra/values-aws.local.yaml --set images.tag=<tag> --wait --timeout 15m
+```
 
 ## Manutenção
 

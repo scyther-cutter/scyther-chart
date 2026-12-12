@@ -21,10 +21,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{- define "scyther.image" -}}
-{{- $g := .root.Values.global -}}
-{{- $tag := .image.tag | default $g.imageTag -}}
-{{- if $g.imageRegistry -}}
-{{- printf "%s/%s:%s" $g.imageRegistry .image.repository $tag -}}
+{{- $i := .root.Values.images -}}
+{{- $tag := .image.tag | default $i.tag -}}
+{{- if $i.registry -}}
+{{- printf "%s/%s:%s" $i.registry .image.repository $tag -}}
 {{- else -}}
 {{- printf "%s:%s" .image.repository $tag -}}
 {{- end -}}

@@ -1,25 +1,27 @@
-# EKS no AWS Academy. Os valores marcados com <...> vêm das saídas do Terraform (scyther-infra).
+# Referência do que o scyther-infra gera em `terraform output -raw helm_values` (make chart-secret
+# grava no secret HELM_VALUES_AWS). Os <...> vêm do apply; não preencha à mão.
+
+images:
+  registry: <conta>.dkr.ecr.us-east-1.amazonaws.com
 
 global:
-  imageRegistry: <conta>.dkr.ecr.us-east-1.amazonaws.com
-  # Tag do commit publicada pelo CI de cada serviço; o pipeline de deploy sobrescreve com --set.
-  imageTag: latest
-  webBaseUrl: https://<host-do-ingress>
+  webBaseUrl: http://<hostname-do-nlb>
 
 secrets:
-  # Secret criado fora do chart com DATABASE_URL (RDS), AMQP_URL, REDIS_URL e JWT_SECRET.
-  # AMQP_URL com o FQDN (scyther-rabbitmq.<namespace>.svc), porque o KEDA lê de outro namespace.
+  # Criado pelo Terraform com DATABASE_URL (RDS), AMQP_URL, REDIS_URL e JWT_SECRET.
   existingSecret: scyther-secrets
 
 s3:
-  bucket: <bucket-do-terraform>
+  bucket: scyther-videos-<conta>
   region: us-east-1
 
 ingress:
-  className: <classe-do-controlador>
-  annotations: {}
+  className: traefik
+
+rabbitmq:
+  password: <gerada>
+  passwordHash: <hash da senha gerada>
 
 worker:
   autoscaling:
-    # Teto que cabe no node group do Academy (requests de 1 vCPU por réplica).
-    maxReplicas: 6
+    maxReplicas: 4

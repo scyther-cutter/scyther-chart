@@ -1,10 +1,13 @@
 
+# Fora de `global` de propósito: os subcharts (Grafana, kube-state-metrics...) leem
+# global.imageRegistry e passariam a baixar as próprias imagens do ECR.
+images:
+  # Ex. 123456789012.dkr.ecr.us-east-1.amazonaws.com. Vazio = sem registro (kind load).
+  registry: ""
+  tag: latest
+  pullPolicy: IfNotPresent
+
 global:
-  # Registro das imagens dos serviços, ex. 123456789012.dkr.ecr.us-east-1.amazonaws.com.
-  # Vazio = nome da imagem sem registro (útil com kind load).
-  imageRegistry: ""
-  imageTag: latest
-  imagePullPolicy: IfNotPresent
   # Destino OTLP/HTTP dos spans. Vazio = serviços não exportam trace.
   otlpEndpoint: http://alloy:4318
   # Endereço público do front: vira o link dos e-mails.
@@ -123,7 +126,8 @@ ingress:
   enabled: true
   className: ""
   host: ""
-  # SSE (/videos/events) precisa de buffering desligado e timeout longo no controlador.
+  # O Traefik do scyther-infra não bufferiza o SSE (/videos/events); com outro controlador, pode
+  # ser preciso desligar o buffering de resposta por anotação.
   annotations: {}
   tls: []
 
