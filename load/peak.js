@@ -88,6 +88,7 @@ function viaBroker() {
     attempt: 1,
     payload: {
       videoId,
+      execution: 0,
       userId: USER_ID,
       userEmail: USER_EMAIL,
       sourceKey: SOURCE_KEY,
