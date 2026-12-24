@@ -94,11 +94,6 @@ A mesma stack nos dois ambientes (Alloy, Prometheus, Loki, Tempo, Grafana) e o m
   outbox parada e e-mail que esgotou as tentativas. Cada alerta tem `runbook_url` para o runbook no
   `scyther-docs`; limiares e justificativas em `docs/observability/slos.md`.
 
-A API precisa expor duas métricas que o dashboard e os alertas já usam:
-`scyther_api_videos_queued_total` (vídeos aceitos em `complete` e reprocessamento, painel
-"Solicitados") e `scyther_api_outbox_oldest_pending_seconds` (idade da linha mais antiga sem
-`published_at`, alerta de outbox).
-
 Para reenviar uma DLQ depois de corrigir a causa: `scripts/requeue-dlq.py <fila>.dlq` (ver o
 runbook de DLQ antes: a cópia de um vídeo que esgotou as tentativas não deve ser reenviada).
 
