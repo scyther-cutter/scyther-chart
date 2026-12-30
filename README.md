@@ -115,7 +115,11 @@ VIDEOS=200 RATE=20 docker compose -f compose.full.yaml --profile carga run --rm 
   de 1 a 2 minutos (ex. `ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -t 120 -pix_fmt yuv420p load/sample.mp4`).
 
 Contra um cluster, rode o k6 com `RABBITMQ_URL` apontando para um port-forward do painel do
-RabbitMQ (`kubectl port-forward svc/scyther-rabbitmq 15672`).
+RabbitMQ (`kubectl port-forward svc/scyther-rabbitmq 15672`). Com `MODE=api`, `API_URL` é o endereço público
+terminado em `/api` (`http://<host>/api`): a API não fica exposta direto, e quem a repassa é o front.
+
+O Swagger (`/docs`), o `/metrics` e o `/ready` não passam pelo front. No cluster, use
+`kubectl port-forward svc/scyther-api 3000`.
 
 ## Chart Helm
 
@@ -135,7 +139,7 @@ charts/scyther/
 | API | Deployment + HPA (mín. 2). Job de migration como hook (`post-install`, `pre-upgrade`) |
 | Worker | Deployment + `ScaledObject` do KEDA pela profundidade de `scyther-worker.process` (1 a 6 réplicas, 2 mensagens por réplica). `emptyDir` com limite em `/work`, `terminationGracePeriodSeconds` = `SHUTDOWN_TIMEOUT` + 30 s. Sem o CRD do KEDA, fica com `worker.replicas` |
 | Notification | Deployment + HPA por CPU |
-| Web | Deployment (nginx sem root); o ingress manda `/auth`, `/me`, `/videos`, `/docs`, `/health` para a API e o resto para o front |
+| Web | Deployment (nginx sem root) com 2 réplicas, porque todo o tráfego passa por ele. O ingress manda tudo para o front, que repassa `/api/auth`, `/api/me` e `/api/videos` para a API sem o prefixo (`API_URL`). `emptyDir` em `/tmp`, `/var/cache/nginx` e `/etc/nginx/conf.d`, os diretórios em que o nginx escreve |
 | RabbitMQ | StatefulSet com a topologia do compose; usuário e hash da senha vêm dos values |
 | Redis, Mailpit | Deployment, sem persistência |
 | Postgres | Só em cluster local; na AWS é o RDS |
@@ -157,6 +161,12 @@ boot. Para trocar:
 ```sh
 scripts/rabbitmq-password-hash.py 'nova-senha'   # vai em rabbitmq.passwordHash
 ```
+
+### Front e API
+
+O chart precisa de uma imagem do `scyther-web` que repasse `/api`. Uma imagem mais antiga serve as telas, mas toda
+chamada à API recebe o HTML do front. O front também não sobe com `api.enabled=false`, porque o nginx resolve o
+endereço da API ao iniciar.
 
 ### Cookie de sessão
 
