@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
@@ -38,6 +40,23 @@ jobs:
                   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
           done
 
+      - name: Check for SonarCloud token
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::warning::SONAR_TOKEN secret missing: SonarCloud analysis skipped"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.sonar.outputs.present == 'true'
+        uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703 # v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   compose:
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +64,6 @@ jobs:
       - name: Compose files valid
         run: |
           docker compose config --quiet
-          # O compose completo constrói dos repositórios irmãos: só a sintaxe é conferida aqui.
+          # compose.full.yaml builds from the sibling repos, so only its syntax is checked here.
           mkdir -p ../scyther-worker ../scyther-notification ../scyther-api ../scyther-web
           docker compose -f compose.full.yaml --profile api --profile web --profile carga config --quiet
