@@ -1,6 +1,6 @@
 apiVersion: v2
 name: scyther
-description: Scyther — vídeo em frames. Serviços, RabbitMQ, Redis e observabilidade (LGTM + Alloy).
+description: Scyther — video to frames. Services, RabbitMQ, Redis and observability (LGTM + Alloy).
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

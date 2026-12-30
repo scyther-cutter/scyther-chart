@@ -1,5 +1,5 @@
-# Fora de `global` de propósito: os subcharts (Grafana, kube-state-metrics...) leem
-# global.imageRegistry e passariam a baixar as próprias imagens do ECR.
+# Outside `global` on purpose: the subcharts (Grafana, kube-state-metrics...) read
+# global.imageRegistry and would start pulling their own images from ECR.
 images:
   registry: ""
   tag: latest
@@ -10,15 +10,15 @@ global:
   webBaseUrl: http://localhost:8080
   logLevel: info
 
-# Na AWS, prefira criar o Secret fora do chart (existingSecret) para a senha do RDS não ficar em arquivo de values.
+# On AWS, create the Secret outside the chart (existingSecret) so the RDS password is not kept in a values file.
 secrets:
   existingSecret: ""
-  # Vazio = monta a URL do Postgres do próprio chart (postgres.enabled).
+  # Empty = builds the URL of the chart's own Postgres (postgres.enabled).
   databaseUrl: ""
-  jwtSecret: troque-este-segredo-com-32-caracteres
+  jwtSecret: change-this-secret-to-32-or-more-chars
   smtpUser: ""
   smtpPassword: ""
-  # Vazio = credenciais padrão do SDK (LabRole via perfil da instância).
+  # Empty = the SDK default credentials (LabRole through the instance profile).
   s3AccessKey: ""
   s3SecretKey: ""
 
@@ -26,7 +26,7 @@ s3:
   bucket: scyther-videos
   region: us-east-1
   endpoint: ""
-  # Endpoint usado para assinar URLs que vão ao navegador. Vazio = o mesmo de endpoint.
+  # Endpoint used to sign URLs that go to the browser. Empty = same as endpoint.
   publicEndpoint: ""
   usePathStyle: false
 
@@ -49,8 +49,8 @@ api:
     maxReplicas: 4
     targetCPUUtilizationPercentage: 70
   resources:
-    requests: { cpu: 100m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi }
+    limits: { memory: 256Mi, ephemeral-storage: 512Mi }
   env: {}
 
 worker:
@@ -59,27 +59,28 @@ worker:
     repository: scyther-worker
     tag: ""
   runAsUser: 65532  # distroless nonroot
-  # Vídeos em paralelo por pod (= prefetch). O ffmpeg divide as CPUs do pod entre eles.
+  # Videos in parallel per pod (= prefetch). ffmpeg splits the pod CPUs among them.
   concurrency: 2
-  # O pod ganha 30 s a mais de terminationGracePeriodSeconds para fechar conexões.
+  # The pod gets 30 s more of terminationGracePeriodSeconds to close connections.
   shutdownTimeoutSeconds: 300
-  # Precisa caber o vídeo e os frames de `concurrency` jobs.
+  # Must fit the video and frames of `concurrency` jobs.
   workDirSizeLimit: 6Gi
   maxSizeBytes: "2147483648"
   maxDuration: 30m
   replicas: 1
   autoscaling:
-    # Precisa do KEDA instalado no cluster. Sem o CRD, o worker fica com `replicas`.
+    # Needs KEDA installed in the cluster. Without the CRD, the worker keeps `replicas`.
     enabled: true
     minReplicas: 1
     maxReplicas: 6
-    # Mensagens prontas por réplica antes de escalar. Igual à concorrência: cada pod ocupado.
+    # Ready messages per replica before scaling. Same as the concurrency: every pod busy.
     queueLength: "2"
     pollingInterval: 5
     cooldownPeriod: 120
   resources:
     requests: { cpu: 1000m, memory: 512Mi, ephemeral-storage: 1Gi }
-    limits: { cpu: 2000m, memory: 1536Mi }
+    # Above workDirSizeLimit: the emptyDir counts toward the pod's ephemeral storage.
+    limits: { cpu: 2000m, memory: 1536Mi, ephemeral-storage: 7Gi }
   env: {}
 
 notification:
@@ -90,7 +91,7 @@ notification:
   runAsUser: 65532  # distroless nonroot
   replicas: 1
   mailFrom: Scyther <nao-responda@scyther.local>
-  # Vazio = Mailpit do chart (ADR 0014). Para SMTP real, preencha e use secrets.smtpUser/Password.
+  # Empty = the chart's Mailpit (ADR 0014). For real SMTP, fill it in and use secrets.smtpUser/Password.
   smtpHost: ""
   smtpPort: 1025
   smtpSecure: false
@@ -100,8 +101,8 @@ notification:
     maxReplicas: 3
     targetCPUUtilizationPercentage: 70
   resources:
-    requests: { cpu: 50m, memory: 96Mi }
-    limits: { memory: 192Mi }
+    requests: { cpu: 50m, memory: 96Mi, ephemeral-storage: 32Mi }
+    limits: { memory: 192Mi, ephemeral-storage: 256Mi }
   env: {}
 
 web:
@@ -113,15 +114,15 @@ web:
   port: 8080
   replicas: 2
   resources:
-    requests: { cpu: 20m, memory: 32Mi }
-    limits: { memory: 64Mi }
+    requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 32Mi }
+    limits: { memory: 64Mi, ephemeral-storage: 256Mi }
   env: {}
 
 ingress:
   enabled: true
   className: ""
   host: ""
-  # Com controlador que bufferiza respostas (não é o caso do Traefik), desligue o buffering do SSE.
+  # With a controller that buffers responses (Traefik does not), turn off buffering for SSE.
   annotations: {}
   tls: []
 
@@ -129,8 +130,8 @@ rabbitmq:
   enabled: true
   image: rabbitmq:4.2-management-alpine
   username: scyther
-  # A senha vai para o Secret (clientes) e o hash para as definitions (servidor).
-  # Gere o hash com scripts/rabbitmq-password-hash.py. O padrão é o hash de "scyther".
+  # The password goes to the Secret (clients) and the hash to the definitions (server).
+  # Generate the hash with scripts/rabbitmq-password-hash.py. The default is the hash of "scyther".
   password: scyther
   passwordHash: Q3P4YEoXQraoU4ixV8aJmgQ0fIUS2NDKMSEa+ZR/g+MOetDP
   persistence:
@@ -138,8 +139,8 @@ rabbitmq:
     size: 2Gi
     storageClass: ""
   resources:
-    requests: { cpu: 200m, memory: 512Mi }
-    limits: { memory: 1Gi }
+    requests: { cpu: 200m, memory: 512Mi, ephemeral-storage: 64Mi }
+    limits: { memory: 1Gi, ephemeral-storage: 1Gi }
 
 redis:
   enabled: true
@@ -148,7 +149,7 @@ redis:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 256Mi }
 
-# Na AWS o banco é o RDS (secrets.databaseUrl). Este Postgres serve a clusters locais.
+# On AWS the database is RDS (secrets.databaseUrl). This Postgres is for local clusters.
 postgres:
   enabled: false
   image: postgres:17-alpine
@@ -187,7 +188,7 @@ prometheus:
   server:
     fullnameOverride: prometheus
     global:
-      # 15 s: o painel do pico precisa acompanhar a fila em tempo quase real.
+      # 15 s: the peak panel must follow the queue in near real time.
       scrape_interval: 15s
       evaluation_interval: 15s
     retention: 3d
@@ -196,22 +197,22 @@ prometheus:
     resources:
       requests: { cpu: 100m, memory: 384Mi }
       limits: { memory: 1Gi }
-  # Mesmo conteúdo de local/observability/prometheus/alerts.yml (make check confere).
+  # Same content as local/observability/prometheus/alerts.yml (make check verifies it).
   serverFiles:
     alerting_rules.yml:
       groups:
       - name: scyther
         rules:
-        - alert: ScytherMensagensNaDLQ
+        - alert: ScytherMessagesInDLQ
           expr: sum by (queue) (rabbitmq_queue_messages{queue=~".+\\.dlq"}) > 0
           for: 1m
           labels:
             severity: warning
           annotations:
-            summary: Há mensagens numa DLQ do Scyther
-            description: Uma mensagem esgotou as tentativas ou falhou com erro inesperado. Veja o label queue.
+            summary: There are messages in a Scyther DLQ
+            description: A message ran out of attempts or failed with an unexpected error. See the queue label.
             runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
-        - alert: ScytherTaxaDeFalhaAlta
+        - alert: ScytherHighFailureRate
           expr: |
             sum(rate(scyther_worker_jobs_total{outcome=~"failed|exhausted|dead_letter"}[10m]))
               / sum(rate(scyther_worker_jobs_total{outcome=~"completed|failed|exhausted|dead_letter"}[10m])) > 0.2
@@ -219,10 +220,10 @@ prometheus:
           labels:
             severity: warning
           annotations:
-            summary: Mais de 20% dos vídeos estão falhando
-            description: Taxa de falha definitiva do worker acima de 20% nos últimos 10 minutos.
+            summary: More than 20% of the videos are failing
+            description: The worker permanent failure rate is above 20% over the last 10 minutes.
             runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
-        - alert: ScytherFilaParada
+        - alert: ScytherQueueStalled
           expr: |
             sum(rabbitmq_queue_messages_ready{queue="scyther-worker.process"}) > 0
               unless sum(scyther_worker_jobs_in_flight) > 0
@@ -230,26 +231,26 @@ prometheus:
           labels:
             severity: critical
           annotations:
-            summary: A fila de processamento tem mensagens e nenhum vídeo está sendo processado
-            description: scyther-worker.process tem mensagens prontas e nenhum worker processando há 5 minutos.
+            summary: The processing queue has messages and no video is being processed
+            description: scyther-worker.process has ready messages and no worker has been processing for 5 minutes.
             runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/stalled-queue.md
-        - alert: ScytherOutboxPendente
+        - alert: ScytherOutboxBacklog
           expr: max(scyther_api_outbox_oldest_pending_seconds) > 120
           for: 2m
           labels:
             severity: critical
           annotations:
-            summary: A API não está publicando os pedidos de processamento
-            description: A linha mais antiga da outbox espera publicação há mais de 2 minutos (RabbitMQ fora ou relay parado).
+            summary: The API is not publishing the processing requests
+            description: The oldest outbox row has been waiting for publication for more than 2 minutes (RabbitMQ down or relay stopped).
             runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/outbox-backlog.md
-        - alert: ScytherEmailsNaoEnviados
+        - alert: ScytherEmailsNotSent
           expr: sum(increase(scyther_notification_messages_total{result="dead_letter"}[10m])) > 0
           for: 1m
           labels:
             severity: warning
           annotations:
-            summary: E-mails do Scyther foram para a DLQ
-            description: O notification esgotou as tentativas de envio de pelo menos um e-mail.
+            summary: Scyther e-mails went to the DLQ
+            description: The notification service ran out of send attempts for at least one e-mail.
             runbook_url: https://github.com/scyther-cutter/scyther-docs/blob/main/docs/runbooks/dlq.md
 
 loki:

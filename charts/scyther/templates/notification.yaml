@@ -23,6 +23,7 @@ spec:
     spec:
       securityContext:
         {{- include "scyther.podSecurity" $n.runAsUser | nindent 8 }}
+      automountServiceAccountToken: false
       containers:
         - name: notification
           image: {{ include "scyther.image" (dict "root" . "image" $n.image) }}

@@ -25,8 +25,9 @@ spec:
       terminationGracePeriodSeconds: {{ add $w.shutdownTimeoutSeconds 30 }}
       securityContext:
         {{- include "scyther.podSecurity" $w.runAsUser | nindent 8 }}
-        # O usuário nonroot da imagem distroless precisa escrever no emptyDir.
+        # The distroless image's nonroot user must be able to write to the emptyDir.
         fsGroup: {{ $w.runAsUser }}
+      automountServiceAccountToken: false
       containers:
         - name: worker
           image: {{ include "scyther.image" (dict "root" . "image" $w.image) }}

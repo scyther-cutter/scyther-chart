@@ -10,6 +10,7 @@ spec:
     metadata:
       labels: { app: rustfs }
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: rustfs
           image: rustfs/rustfs:1.0.5
@@ -20,6 +21,9 @@ spec:
             - { name: RUSTFS_ADDRESS, value: ":9000" }
           ports:
             - containerPort: 9000
+          resources:
+            requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 256Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 4Gi }
           volumeMounts:
             - { name: data, mountPath: /data }
       volumes:
@@ -44,6 +48,7 @@ spec:
   template:
     spec:
       restartPolicy: OnFailure
+      automountServiceAccountToken: false
       containers:
         - name: init
           image: amazon/aws-cli:2.42.4
@@ -54,6 +59,9 @@ spec:
             - { name: AWS_DEFAULT_REGION, value: us-east-1 }
             - { name: S3_ENDPOINT, value: "http://rustfs:9000" }
             - { name: S3_BUCKET, value: scyther-videos }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi }
+            limits: { memory: 256Mi, ephemeral-storage: 256Mi }
           volumeMounts:
             - { name: init, mountPath: /init }
       volumes:

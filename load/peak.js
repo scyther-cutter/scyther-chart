@@ -1,6 +1,6 @@
-// A contagem final não confia no k6: uma fila temporária ligada a evt.video.completed e
-// evt.video.failed recebe uma cópia de cada evento final, e o teardown espera ela chegar ao
-// número de pedidos aceitos.
+// The final count does not trust k6: a temporary queue bound to evt.video.completed and
+// evt.video.failed gets a copy of every final event, and the teardown waits for it to reach the
+// number of accepted requests.
 
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
@@ -27,7 +27,7 @@ export const options = {
   scenarios: {
     pico: {
       executor: 'shared-iterations',
-      // Cada VU faz um pedido por segundo: RATE VUs dão RATE pedidos/s até completar VIDEOS.
+      // Each VU makes one request per second: RATE VUs give RATE requests/s until VIDEOS is reached.
       vus: Math.min(VIDEOS, RATE),
       iterations: VIDEOS,
       maxDuration: '10m',
@@ -46,7 +46,7 @@ function rabbit(method, path, body) {
   return http.request(method, `${RABBIT}/api${path}`, body ? JSON.stringify(body) : null, { headers: rabbitHeaders });
 }
 
-// As estatísticas da API de gestão chegam a cada ~5 s; antes disso o campo `messages` não vem.
+// The management API stats arrive every ~5 s; before that the `messages` field is missing.
 function verifyQueueDepth() {
   const res = rabbit('GET', `/queues/%2F/${VERIFY_QUEUE}`);
   if (res.status !== 200) return -1;
@@ -56,15 +56,15 @@ function verifyQueueDepth() {
 export function setup() {
   rabbit('DELETE', `/queues/%2F/${VERIFY_QUEUE}`);
   const created = rabbit('PUT', `/queues/%2F/${VERIFY_QUEUE}`, { durable: false, auto_delete: false, arguments: {} });
-  if (created.status >= 300) fail(`não criou a fila de verificação: ${created.status} ${created.body}`);
+  if (created.status >= 300) fail(`did not create the verification queue: ${created.status} ${created.body}`);
   for (const key of ['evt.video.completed', 'evt.video.failed']) {
     const bound = rabbit('POST', `/bindings/%2F/e/scyther.events/q/${VERIFY_QUEUE}`, { routing_key: key });
-    if (bound.status >= 300) fail(`não ligou ${key}: ${bound.status}`);
+    if (bound.status >= 300) fail(`did not bind ${key}: ${bound.status}`);
   }
 
   if (MODE !== 'api') return {};
   const email = `carga-${Date.now()}@scyther.local`;
-  const password = 'senha-de-carga-123';
+  const password = 'load-test-password-123';
   http.post(`${API}/auth/register`, JSON.stringify({ name: 'Carga', email, password }), { headers: { 'Content-Type': 'application/json' } });
   const login = http.post(`${API}/auth/login`, JSON.stringify({ email, password }), { headers: { 'Content-Type': 'application/json' } });
   if (login.status !== 200) fail(`login falhou: ${login.status} ${login.body}`);
@@ -94,7 +94,7 @@ function viaBroker() {
       sourceKey: SOURCE_KEY,
       fps: 1,
       frameFormat: 'JPEG',
-      originalFilename: `carga-${__ITER}.mp4`,
+      originalFilename: `load-${__ITER}.mp4`,
     },
   };
   const res = rabbit('POST', '/exchanges/%2F/scyther.events/publish', {
@@ -110,21 +110,21 @@ function viaBroker() {
       headers: { traceparent: traceparent() },
     },
   });
-  return check(res, { 'pedido roteado para a fila': (r) => r.status === 200 && r.json('routed') === true });
+  return check(res, { 'request routed to the queue': (r) => r.status === 200 && r.json('routed') === true });
 }
 
 function viaApi(token) {
   const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   const created = http.post(
     `${API}/videos`,
-    JSON.stringify({ filename: `carga-${__ITER}.mp4`, sizeBytes: video.byteLength, contentType: 'video/mp4', fps: 1, frameFormat: 'JPEG' }),
+    JSON.stringify({ filename: `load-${__ITER}.mp4`, sizeBytes: video.byteLength, contentType: 'video/mp4', fps: 1, frameFormat: 'JPEG' }),
     { headers: auth },
   );
-  if (!check(created, { 'vídeo criado': (r) => r.status === 201 })) return false;
+  if (!check(created, { 'video created': (r) => r.status === 201 })) return false;
   const id = created.json('video.id');
   const parts = created.json('upload.parts').map((part) => {
     const put = http.put(part.url, video, { headers: { 'Content-Type': 'video/mp4' } });
-    check(put, { 'parte enviada ao S3': (r) => r.status === 200 });
+    check(put, { 'part uploaded to S3': (r) => r.status === 200 });
     return { partNumber: part.partNumber, etag: put.headers.Etag || put.headers.ETag };
   });
   const done = http.post(`${API}/videos/${id}/complete`, JSON.stringify({ parts }), { headers: auth });
@@ -138,7 +138,7 @@ export default function (data) {
 }
 
 export function teardown() {
-  // O k6 não expõe o valor do Counter no teardown: o total aceito é VIDEOS quando checks == 100%.
+  // k6 does not expose the Counter value in the teardown: the accepted total is VIDEOS when checks == 100%.
   const expected = VIDEOS;
   const deadline = Date.now() + DRAIN_TIMEOUT_S * 1000;
   let finished = verifyQueueDepth();
@@ -148,6 +148,6 @@ export function teardown() {
     console.log(`eventos finais: ${finished}/${expected}`);
   }
   rabbit('DELETE', `/queues/%2F/${VERIFY_QUEUE}`);
-  console.log(`solicitados=${expected} finalizados=${finished} (concluídos + falhos)`);
-  check(finished, { 'zero perda: solicitados = concluídos + falhos': (n) => n === expected });
+  console.log(`requested=${expected} finished=${finished} (completed + failed)`);
+  check(finished, { 'zero loss: requested = completed + failed': (n) => n === expected });
 }

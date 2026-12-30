@@ -16,6 +16,7 @@ spec:
       labels:
         {{- include "scyther.labels" $ctx | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: mailpit
           image: {{ .Values.mailpit.image }}

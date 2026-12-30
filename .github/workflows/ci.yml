@@ -22,7 +22,7 @@ jobs:
 
       - name: Local environment copies up to date (RabbitMQ topology and alerts)
         run: |
-          pip install --quiet pyyaml
+          pip install --quiet --only-binary :all: pyyaml==6.0.5
           make check
 
       - name: helm lint (default and kind)
@@ -32,7 +32,7 @@ jobs:
         env:
           KUBECONFORM_VERSION: v0.8.0
         run: |
-          curl -sSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          curl -sSL --proto '=https' --tlsv1.2 "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
           for values in values.yaml values-kind.yaml; do
             helm template scyther charts/scyther -f "charts/scyther/$values" --api-versions keda.sh/v1alpha1 \
               | ./kubeconform -strict -summary -ignore-missing-schemas \

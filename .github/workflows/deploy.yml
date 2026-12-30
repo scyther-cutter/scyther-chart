@@ -1,6 +1,6 @@
 name: Deploy
 
-# Manual: as credenciais do AWS Academy valem por uma sessão e o cluster nem sempre existe.
+# Manual: AWS Academy credentials last one session and the cluster does not always exist.
 on:
   workflow_dispatch:
     inputs:

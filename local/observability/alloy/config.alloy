@@ -15,7 +15,7 @@ otelcol.exporter.otlp "tempo" {
   }
 }
 
-// Label `service` igual ao do chart, para o mesmo dashboard servir aos dois ambientes.
+// `service` label equal to the chart's, so the same dashboard works in both environments.
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
   filter {

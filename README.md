@@ -35,7 +35,7 @@ até as imagens deles estarem prontas.
 | S3 (RustFS, console) | http://localhost:9001 | `scyther` / `scyther-secret` |
 | Mailpit (SMTP) | `localhost:1025` | — |
 | Mailpit (caixa de entrada) | http://localhost:8025 | — |
-| Grafana (só no `compose.full.yaml`) | http://localhost:3001, dashboard "Scyther — Operação" | `admin` / `scyther` |
+| Grafana (só no `compose.full.yaml`) | http://localhost:3001, dashboard "Scyther — Operations" | `admin` / `scyther` |
 | Prometheus (só no `compose.full.yaml`) | http://localhost:9090 | — |
 
 As portas e credenciais (só para uso local; na nuvem os segredos vêm de Kubernetes Secrets) podem

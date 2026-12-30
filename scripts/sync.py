@@ -14,7 +14,7 @@ CHART_VALUES = ROOT / "charts/scyther/values.yaml"
 
 def topology() -> str:
     definitions = json.loads(LOCAL_DEFINITIONS.read_text())
-    # Usuário e permissões vêm dos values do chart: a senha da nuvem não é a do compose.
+    # User and permissions come from the chart values: the cloud password is not the compose one.
     definitions.pop("users", None)
     definitions.pop("permissions", None)
     return json.dumps(definitions, indent=2, ensure_ascii=False) + "\n"
@@ -32,12 +32,12 @@ def main() -> int:
     ok = True
     if check:
         if not CHART_TOPOLOGY.exists() or CHART_TOPOLOGY.read_text() != expected:
-            print(f"{CHART_TOPOLOGY.relative_to(ROOT)} desatualizado: rode make sync")
+            print(f"{CHART_TOPOLOGY.relative_to(ROOT)} out of date: run make sync")
             ok = False
     else:
         CHART_TOPOLOGY.write_text(expected)
     if not alerts_match():
-        print("alertas divergem entre local/observability/prometheus/alerts.yml e prometheus.serverFiles do values.yaml")
+        print("alerts differ between local/observability/prometheus/alerts.yml and prometheus.serverFiles in values.yaml")
         ok = False
     return 0 if ok else 1
 

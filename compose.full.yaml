@@ -113,6 +113,6 @@ services:
       API_URL: http://api:3000
     volumes:
       - ./load:/load:ro
-    # Sem depender do worker: o `run` reconciliaria as réplicas e desfaria o --scale.
+    # No dependency on the worker: `run` would reconcile the replicas and undo --scale.
     depends_on:
       carga-seed: { condition: service_completed_successfully }

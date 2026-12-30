@@ -19,6 +19,7 @@ spec:
     spec:
       securityContext:
         {{- include "scyther.podSecurity" $web.runAsUser | nindent 8 }}
+      automountServiceAccountToken: false
       containers:
         - name: web
           image: {{ include "scyther.image" (dict "root" . "image" $web.image) }}

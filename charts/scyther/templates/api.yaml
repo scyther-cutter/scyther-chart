@@ -23,6 +23,7 @@ spec:
     spec:
       securityContext:
         {{- include "scyther.podSecurity" $a.runAsUser | nindent 8 }}
+      automountServiceAccountToken: false
       containers:
         - name: api
           image: {{ include "scyther.image" (dict "root" . "image" $a.image) }}
@@ -68,8 +69,8 @@ spec:
 {{- end }}
 {{- if $a.migrate.enabled }}
 ---
-# No primeiro install roda depois dos recursos, porque o Secret e o banco precisam existir.
-# Nos upgrades roda antes, para a versão nova da API subir com o schema dela aplicado.
+# On the first install it runs after the resources, because the Secret and the database must exist.
+# On upgrades it runs first, so the new API version starts with its schema applied.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -90,6 +91,7 @@ spec:
       restartPolicy: OnFailure
       securityContext:
         {{- include "scyther.podSecurity" $a.runAsUser | nindent 8 }}
+      automountServiceAccountToken: false
       containers:
         - name: migrate
           image: {{ include "scyther.image" (dict "root" . "image" $a.image) }}
@@ -99,5 +101,7 @@ spec:
             {{- include "scyther.containerSecurity" . | nindent 12 }}
           env:
             {{- include "scyther.apiEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
 {{- end }}
 {{- end }}
