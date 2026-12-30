@@ -28,25 +28,30 @@ spec:
           ports:
             - name: http
               containerPort: {{ $web.port }}
-          {{- with $web.env }}
           env:
+            - name: API_URL
+              value: {{ printf "http://%s:%v" (include "scyther.host" (dict "root" . "component" "api")) .Values.api.port }}
+            {{- with $web.env }}
             {{- include "scyther.extraEnv" . | nindent 12 }}
-          {{- end }}
+            {{- end }}
           readinessProbe:
             httpGet: { path: /, port: http }
             periodSeconds: 5
           resources:
             {{- toYaml $web.resources | nindent 12 }}
-          # nginx sem root ainda escreve cache e pid: só esses diretórios ficam graváveis.
           volumeMounts:
             - name: tmp
               mountPath: /tmp
             - name: nginx-cache
               mountPath: /var/cache/nginx
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
       volumes:
         - name: tmp
           emptyDir: {}
         - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-conf
           emptyDir: {}
 ---
 apiVersion: v1

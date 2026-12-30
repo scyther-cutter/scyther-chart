@@ -39,7 +39,7 @@ api:
   port: 3000
   replicas: 2
   cookieSecure: true
-  ingressPaths: [/auth, /me, /videos, /docs, /health]
+  ingressPaths: []
   migrate:
     enabled: true
     args: [src/migrate.ts]
@@ -111,7 +111,7 @@ web:
     tag: ""
   runAsUser: 101  # nginx-unprivileged
   port: 8080
-  replicas: 1
+  replicas: 2
   resources:
     requests: { cpu: 20m, memory: 32Mi }
     limits: { memory: 64Mi }
