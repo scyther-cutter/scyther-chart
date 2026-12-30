@@ -158,6 +158,12 @@ boot. Para trocar:
 scripts/rabbitmq-password-hash.py 'nova-senha'   # vai em rabbitmq.passwordHash
 ```
 
+### Cookie de sessão
+
+`api.cookieSecure` (padrão `true`) define o `COOKIE_SECURE` da API. Num endereço HTTP o navegador descarta um
+cookie `Secure`, e o login não se mantém. Por isso o valor é `false` no compose, no kind e na AWS enquanto o
+NLB não tiver TLS.
+
 ### Cluster local (kind)
 
 ```sh

@@ -60,6 +60,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
       PORT: "3000"
       JWT_SECRET: ${JWT_SECRET:-segredo-local-com-pelo-menos-32-caracteres}
+      COOKIE_SECURE: "false"
       AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://s3:9000
