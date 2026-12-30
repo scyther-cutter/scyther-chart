@@ -1,11 +1,11 @@
-# Referência do que o scyther-infra gera em `terraform output -raw helm_values` (make chart-secret
-# grava no secret HELM_VALUES_AWS). Os <...> vêm do apply; não preencha à mão.
+# Reference of what scyther-infra generates in `terraform output -raw helm_values` (make chart-secret
+# writes it to the HELM_VALUES_AWS secret). The <...> values come from the apply; do not fill them by hand.
 
 images:
   registry: <conta>.dkr.ecr.us-east-1.amazonaws.com
 
 global:
-  webBaseUrl: http://<hostname-do-nlb>
+  webBaseUrl: http://<nlb-hostname>
 
 secrets:
   existingSecret: scyther-secrets

@@ -12,13 +12,13 @@ metadata:
     {{- include "scyther.labels" $ctx | nindent 4 }}
 type: Opaque
 stringData:
-  # Topologia de local/rabbitmq/definitions.json (make sync) com o usuário destes values.
+  # Topology from local/rabbitmq/definitions.json (make sync) with the user from these values.
   definitions.json: {{ toPrettyJson $definitions | quote }}
   20-scyther.conf: |
     definitions.import_backend = local_filesystem
     definitions.local.path = /etc/rabbitmq/definitions.json
     definitions.skip_if_unchanged = true
-    # Métricas por fila: o painel e os alertas olham scyther-worker.process e as DLQs.
+    # Per-queue metrics: the dashboard and the alerts watch scyther-worker.process and the DLQs.
     prometheus.return_per_object_metrics = true
 ---
 apiVersion: apps/v1
@@ -41,12 +41,13 @@ spec:
         {{- include "scyther.scrapeAnnotations" (dict "port" 15692) | nindent 8 }}
         checksum/config: {{ toJson $definitions | sha256sum | trunc 16 }}
     spec:
-      # Usuário rabbitmq da imagem: rodar como ele desde o início evita o cookie do Erlang criado
-      # por root e ilegível depois.
+      # The image's rabbitmq user: running as it from the start avoids an Erlang cookie created
+      # by root and unreadable afterwards.
       securityContext:
         runAsUser: 100
         runAsGroup: 101
         fsGroup: 101
+      automountServiceAccountToken: false
       containers:
         - name: rabbitmq
           image: {{ $r.image }}

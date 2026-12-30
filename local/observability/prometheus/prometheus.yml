@@ -6,14 +6,14 @@ rule_files:
   - /etc/prometheus/alerts.yml
 
 scrape_configs:
-  # DNS em vez de alvo fixo: com `--scale worker=3` o nome resolve para todas as réplicas.
+  # DNS instead of a fixed target: with `--scale worker=3` the name resolves to every replica.
   - job_name: worker
     dns_sd_configs:
       - names: [worker]
         type: A
         port: 8080
     relabel_configs:
-      # Mesmo label que o Kubernetes põe no pod, para o dashboard servir aos dois ambientes.
+      # Same label Kubernetes puts on the pod, so the dashboard works in both environments.
       - target_label: app_kubernetes_io_component
         replacement: worker
   - job_name: notification

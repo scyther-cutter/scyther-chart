@@ -4,7 +4,7 @@ set -eu
 s3() { aws --endpoint-url "$S3_ENDPOINT" "$@"; }
 
 if s3 s3api head-bucket --bucket "$S3_BUCKET" 2>/dev/null; then
-  echo "bucket $S3_BUCKET já existe"
+  echo "bucket $S3_BUCKET already exists"
 else
   s3 s3api create-bucket --bucket "$S3_BUCKET"
   echo "bucket $S3_BUCKET criado"

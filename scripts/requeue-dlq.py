@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Primeiro copia (sem tirar da DLQ), republica cada mensagem na exchange padrão com a routing key
-da fila principal e só depois remove da DLQ as que foram republicadas. Se cair no meio, a pior
-consequência é uma mensagem repetida, que a idempotência por messageId absorve (ADR 0006).
+"""Copies first (without removing from the DLQ), republishes each message to the default exchange with
+the main queue routing key, and only then removes the republished ones from the DLQ. If it stops midway,
+the worst outcome is a repeated message, which the messageId idempotency absorbs (ADR 0006).
 """
 import argparse
 import base64
@@ -31,7 +31,7 @@ def main() -> int:
     parser.add_argument("--user", default="scyther")
     args = parser.parse_args()
     if not args.dlq.endswith(".dlq"):
-        sys.exit("a fila precisa terminar em .dlq")
+        sys.exit("the queue must end in .dlq")
     target = args.dlq[: -len(".dlq")]
     auth = base64.b64encode(f"{args.user}:{os.environ.get('RABBITMQ_PASSWORD', 'scyther')}".encode()).decode()
     queue = "/queues/%2F/" + urllib.parse.quote(args.dlq, safe="")
@@ -50,15 +50,15 @@ def main() -> int:
             "properties": props,
         })
         if not res.get("routed"):
-            print(f"parou: mensagem {props.get('message_id')} não foi roteada para {target}")
+            print(f"stopped: message {props.get('message_id')} was not routed to {target}")
             break
         republished += 1
 
-    # A DLQ é FIFO: as primeiras `republished` mensagens são as que acabaram de ser republicadas.
+    # The DLQ is FIFO: the first `republished` messages are the ones just republished.
     if republished:
         call(args.url, auth, "POST", queue + "/get",
              {"count": republished, "ackmode": "ack_requeue_false", "encoding": "auto"})
-    print(f"{republished} de {len(messages)} mensagens reenviadas de {args.dlq} para {target}")
+    print(f"{republished} of {len(messages)} messages resent from {args.dlq} to {target}")
     return 0 if republished == len(messages) else 1
 
 

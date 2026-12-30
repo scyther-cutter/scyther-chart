@@ -4,5 +4,5 @@ providers:
     folder: Scyther
     type: file
     options:
-      # Os mesmos JSON que o chart entrega ao Grafana do cluster.
+      # The same JSON files the chart delivers to the cluster Grafana.
       path: /var/lib/grafana/dashboards

@@ -38,7 +38,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- printf "%s-%s" (include "scyther.fullname" .root) .component -}}
 {{- end -}}
 
-{{- /* FQDN: o operador do KEDA lê esta URL de outro namespace. */ -}}
+{{- /* FQDN: the KEDA operator reads this URL from another namespace. */ -}}
 {{- define "scyther.amqpUrl" -}}
 {{- printf "amqp://%s:%s@%s.%s.svc:5672" .Values.rabbitmq.username .Values.rabbitmq.password (include "scyther.host" (dict "root" . "component" "rabbitmq")) .Release.Namespace -}}
 {{- end -}}
@@ -102,7 +102,7 @@ app.kubernetes.io/component: {{ .component }}
 
 {{- define "scyther.podSecurity" -}}
 runAsNonRoot: true
-# Numérico: o kubelet só confere runAsNonRoot quando o usuário da imagem é um UID.
+# Numeric: the kubelet only checks runAsNonRoot when the image user is a UID.
 runAsUser: {{ . }}
 runAsGroup: {{ . }}
 seccompProfile:

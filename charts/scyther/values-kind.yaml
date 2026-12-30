@@ -1,4 +1,4 @@
-# Imagens carregadas com `kind load docker-image`, sem registro.
+# Images loaded with `kind load docker-image`, no registry.
 
 images:
   pullPolicy: Never
@@ -16,7 +16,7 @@ s3:
 postgres:
   enabled: true
 
-# A API e o front entram quando as imagens existirem: --set api.enabled=true,web.enabled=true
+# The API and the web app come in once their images exist: --set api.enabled=true,web.enabled=true
 api:
   enabled: false
   cookieSecure: false

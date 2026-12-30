@@ -1,7 +1,7 @@
 {{- if .Values.redis.enabled }}
 {{- $ctx := dict "root" . "component" "redis" }}
-# Sem persistência: progresso e rate limit são efêmeros por natureza. A chave de idempotência do
-# notification se perde num restart, e o pior caso é um e-mail repetido (ADR 0006).
+# No persistence: progress and rate limits are ephemeral by nature. The notification idempotency
+# key is lost on a restart, and the worst case is a repeated e-mail (ADR 0006).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +22,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 999
         fsGroup: 999
+      automountServiceAccountToken: false
       containers:
         - name: redis
           image: {{ .Values.redis.image }}

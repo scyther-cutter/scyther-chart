@@ -1,6 +1,6 @@
 {
   "uid": "scyther-operacao",
-  "title": "Scyther — Operação",
+  "title": "Scyther — Operations",
   "tags": [
     "scyther"
   ],
@@ -22,8 +22,8 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Solicitados",
-      "description": "Pedidos aceitos pela API no período (POST /videos/:id/complete e retry).",
+      "title": "Requested",
+      "description": "Requests accepted by the API in the period (POST /videos/:id/complete and retry).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -70,7 +70,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Concluídos",
+      "title": "Completed",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -118,8 +118,8 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Falhos",
-      "description": "Falha definitiva: evt.video.failed publicado.",
+      "title": "Failed",
+      "description": "Permanent failure: evt.video.failed published.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -166,8 +166,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Na fila agora",
-      "description": "Prontas + entregues sem ack em scyther-worker.process.",
+      "title": "Queued now",
+      "description": "Ready + delivered without ack in scyther-worker.process.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -215,7 +215,7 @@
       "id": 5,
       "type": "stat",
       "title": "Workers",
-      "description": "Pods do worker expondo métricas (réplicas escaladas pelo KEDA).",
+      "description": "Worker pods exposing metrics (replicas scaled by KEDA).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -262,7 +262,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Nas DLQs",
+      "title": "In the DLQs",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -310,8 +310,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Pico: fila × workers × concluídos",
-      "description": "O painel do vídeo: a fila sobe com o k6, o KEDA adiciona workers e a fila esvazia.",
+      "title": "Peak: queue × workers × completed",
+      "description": "The video panel: the queue rises with k6, KEDA adds workers and the queue drains.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -375,7 +375,7 @@
             "uid": "prometheus"
           },
           "expr": "sum(rabbitmq_queue_messages_ready{queue=\"scyther-worker.process\"})",
-          "legendFormat": "prontas na fila"
+          "legendFormat": "ready in queue"
         },
         {
           "refId": "B",
@@ -393,14 +393,14 @@
             "uid": "prometheus"
           },
           "expr": "sum(increase(scyther_worker_jobs_total{outcome=\"completed\"}[1m]))",
-          "legendFormat": "concluídos/min"
+          "legendFormat": "completed/min"
         }
       ]
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Resultados por minuto",
+      "title": "Outcomes per minute",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -449,7 +449,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Tempo de processamento",
+      "title": "Processing time",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -507,7 +507,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Filas e DLQs",
+      "title": "Queues and DLQs",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -556,7 +556,7 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Vídeos em processamento por pod",
+      "title": "Videos in progress per pod",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -654,7 +654,7 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "CPU dos workers",
+      "title": "Worker CPU",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -703,7 +703,7 @@
     {
       "id": 14,
       "type": "logs",
-      "title": "Logs com erro",
+      "title": "Error logs",
       "datasource": {
         "type": "loki",
         "uid": "loki"
