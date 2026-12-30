@@ -14,5 +14,7 @@
 {{ include "scyther.commonEnv" . }}
 - name: PORT
   value: {{ $a.port | quote }}
+- name: COOKIE_SECURE
+  value: {{ $a.cookieSecure | quote }}
 {{- include "scyther.extraEnv" $a.env }}
 {{- end }}

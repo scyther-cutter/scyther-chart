@@ -19,6 +19,7 @@ postgres:
 # A API e o front entram quando as imagens existirem: --set api.enabled=true,web.enabled=true
 api:
   enabled: false
+  cookieSecure: false
 web:
   enabled: false
 

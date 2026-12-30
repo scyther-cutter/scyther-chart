@@ -14,6 +14,9 @@ s3:
   bucket: scyther-videos-<conta>
   region: us-east-1
 
+api:
+  cookieSecure: false
+
 ingress:
   className: traefik
 
