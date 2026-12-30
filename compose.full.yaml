@@ -8,6 +8,22 @@ x-otel: &otel
   OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
   LOG_LEVEL: info
 
+x-api-env: &api-env
+  <<: *otel
+  DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
+  PORT: "3000"
+  JWT_SECRET: ${JWT_SECRET:-segredo-local-com-pelo-menos-32-caracteres}
+  COOKIE_SECURE: "false"
+  AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://s3:9000
+  S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-9000}
+  S3_BUCKET: ${S3_BUCKET:-scyther-videos}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-scyther}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-scyther-secret}
+  S3_FORCE_PATH_STYLE: "true"
+
 services:
   worker:
     build: ../scyther-worker
@@ -46,8 +62,7 @@ services:
     profiles: [api]
     build: ../scyther-api
     command: [src/migrate.ts]
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
+    environment: *api-env
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -55,21 +70,7 @@ services:
   api:
     profiles: [api]
     build: ../scyther-api
-    environment:
-      <<: *otel
-      DATABASE_URL: postgres://${POSTGRES_USER:-scyther}:${POSTGRES_PASSWORD:-scyther}@postgres:5432/${POSTGRES_DB:-scyther}
-      PORT: "3000"
-      JWT_SECRET: ${JWT_SECRET:-segredo-local-com-pelo-menos-32-caracteres}
-      COOKIE_SECURE: "false"
-      AMQP_URL: amqp://scyther:scyther@rabbitmq:5672
-      REDIS_URL: redis://redis:6379
-      S3_ENDPOINT: http://s3:9000
-      S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-9000}
-      S3_BUCKET: ${S3_BUCKET:-scyther-videos}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-scyther}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-scyther-secret}
-      S3_FORCE_PATH_STYLE: "true"
+    environment: *api-env
     ports:
       - "${API_PORT:-3000}:3000"
     depends_on:
@@ -80,6 +81,8 @@ services:
   web:
     profiles: [web]
     build: ../scyther-web
+    environment:
+      API_URL: http://api:3000
     ports:
       - "${WEB_PORT:-5173}:8080"
     depends_on: [api]
